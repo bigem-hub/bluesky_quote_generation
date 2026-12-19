@@ -259,10 +259,50 @@ async def before_auto_post() -> None:
     await bot.wait_until_ready()
 
 
+BLUESKY_INTERVAL_SECONDS = 10 * 60
+
+
+def _seconds_since_last_workflow_run(repo: str, gh_token: str) -> float | None:
+    """Return seconds elapsed since the most recent post.yml run started (or None if unknown)."""
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/runs?per_page=1"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "hollow-wisdom-discord-bot/1.0",
+    }
+    if gh_token:
+        headers["Authorization"] = f"Bearer {gh_token}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    runs = data.get("workflow_runs") or []
+    if not runs:
+        return None
+    latest = runs[0]
+    status = latest.get("status", "")
+    if status in ("queued", "in_progress", "waiting", "requested"):
+        return 0.0
+    created_at = latest.get("created_at") or latest.get("run_started_at")
+    if not created_at:
+        return None
+    dt = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+    return max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
+
+
 def _trigger_github_bluesky_workflow() -> str:
-    """Trigger the GitHub Actions Bluesky workflow via REST API."""
+    """Trigger the GitHub Actions Bluesky workflow only if >= 10 minutes have elapsed."""
     gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
     repo = os.environ.get("GITHUB_REPO", "bigem-hub/bluesky_quote_generation").strip()
+
+    try:
+        elapsed = _seconds_since_last_workflow_run(repo, gh_token)
+        if elapsed is not None and elapsed < BLUESKY_INTERVAL_SECONDS:
+            remaining = int(BLUESKY_INTERVAL_SECONDS - elapsed)
+            return f"SKIP (last run {int(elapsed)}s ago, next in {remaining}s)"
+    except Exception as exc:
+        print(f"Could not check last workflow run time ({exc}); skipping to avoid double-post.")
+        return "SKIP (check failed)"
+
     url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/dispatches"
     payload = json.dumps({"ref": "main"}).encode("utf-8")
     req = urllib.request.Request(
@@ -278,17 +318,18 @@ def _trigger_github_bluesky_workflow() -> str:
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
-        return f"HTTP {resp.status}"
+        return f"TRIGGERED (HTTP {resp.status})"
 
 
-@tasks.loop(minutes=10)
+@tasks.loop(minutes=1)
 async def bluesky_trigger_loop() -> None:
-    """Trigger exact 10-minute Bluesky posts without relying on GitHub cron delays."""
+    """Check every minute and trigger Bluesky only when a full 10 minutes have passed."""
     gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
     if gh_token:
         try:
             result = await asyncio.to_thread(_trigger_github_bluesky_workflow)
-            print(f"Triggered Bluesky GitHub Actions workflow ({result}).")
+            if not result.startswith("SKIP"):
+                print(f"Bluesky scheduler: {result}")
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="ignore")[:250]
             print(f"Failed to trigger Bluesky workflow: HTTP {exc.code}: {detail}")
@@ -300,6 +341,12 @@ async def bluesky_trigger_loop() -> None:
     bsky_password = os.environ.get("BSKY_APP_PASSWORD", "").strip()
     if bsky_handle and bsky_password:
         try:
+            history = load_posted(POSTED_PATH)
+            if history and isinstance(history[-1], dict) and history[-1].get("timestamp"):
+                dt = datetime.fromisoformat(str(history[-1]["timestamp"]).replace("Z", "+00:00"))
+                if (datetime.now(timezone.utc) - dt).total_seconds() < BLUESKY_INTERVAL_SECONDS:
+                    return
+
             from posters import BlueskyPoster
 
             post_text, image_bytes, record = await generate_payload_async()
