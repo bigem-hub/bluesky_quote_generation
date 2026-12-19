@@ -1,4 +1,4 @@
-"""Entrypoint for the hourly Bluesky quotes bot."""
+"""Entrypoint for the Bluesky quotes bot (runs every 30 minutes via GitHub Actions)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from generator import generate_quote
+from generator import generate_music_pick, generate_quote
 from image_generator import generate_image
 from posters import BlueskyPoster
 
@@ -18,6 +18,8 @@ BASE_DIR = Path(__file__).resolve().parent
 POSTED_PATH = BASE_DIR / "posted.json"
 FALLBACK_PATH = BASE_DIR / "fallback.json"
 PREVIEW_IMAGE_PATH = BASE_DIR / "preview.png"
+
+BLUESKY_MAX_POST_LENGTH = 300
 
 # Loads .env for local runs; does not overwrite real env vars (e.g. GitHub Secrets).
 load_dotenv(BASE_DIR / ".env")
@@ -49,19 +51,32 @@ def save_posted(path: Path, history: list[dict | str]) -> None:
     )
 
 
+def format_post_text(quote: str, song_title: str, artist: str) -> str:
+    """Combine the quote and its matching music pairing within Bluesky's 300-char limit."""
+    music_line = f"♪ {song_title} — {artist}"
+    combined = f"{quote}\n\n{music_line}"
+    if len(combined) <= BLUESKY_MAX_POST_LENGTH:
+        return combined
+    return quote
+
+
 def main() -> int:
     dry_run = is_dry_run()
     history = load_posted(POSTED_PATH)
 
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
-    image_bytes, image_source, image_alt = generate_image(quote, theme)
+    song_title, artist, music_source = generate_music_pick(quote, theme)
+    image_bytes, image_source, image_alt, has_overlay = generate_image(quote, theme)
+    post_text = format_post_text(quote, song_title, artist)
 
     print("\n--- Generated Post ---")
-    print(f"Genre       : {theme}")
-    print(f"Text source : {source}")
-    print(f"Image source: {image_source or 'none (text-only)'}")
-    print(f"Length      : {len(quote)} chars")
-    print(f"Quote       : {quote}")
+    print(f"Genre        : {theme}")
+    print(f"Text source  : {source}")
+    print(f"Music        : {song_title} — {artist} ({music_source})")
+    print(f"Image source : {image_source or 'none (text-only)'}")
+    print(f"Quote overlay: {'yes' if has_overlay else 'no'}")
+    print(f"Post length  : {len(post_text)} chars")
+    print(f"Post text    :\n{post_text}")
     print("----------------------\n")
 
     if dry_run:
@@ -72,14 +87,17 @@ def main() -> int:
         return 0
 
     poster = BlueskyPoster(max_retries=3)
-    poster.post(quote, image=image_bytes, image_alt=image_alt)
+    poster.post(post_text, image=image_bytes, image_alt=image_alt)
 
     history.append(
         {
             "quote": quote,
             "theme": theme,
             "source": source,
+            "music": f"{song_title} — {artist}",
+            "music_source": music_source,
             "image_source": image_source,
+            "image_overlay": has_overlay,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
     )

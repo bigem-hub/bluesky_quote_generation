@@ -1,29 +1,53 @@
-"""Image generation with automatic provider fallback (Cloudflare, Hugging Face, Gemini)."""
+"""Image generation with vision fact-checking and optional clean quote overlay."""
 
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
+import random
+import textwrap
 import urllib.error
 import urllib.request
 
 from google import genai
 from google.genai import types
+from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 HF_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell"
 GEMINI_IMAGE_MODEL = "imagen-3.0-generate-002"
+DEFAULT_VISION_MODEL = "gemini-3.5-flash-lite"
 
 REQUEST_TIMEOUT_SECONDS = 60
+MAX_IMAGE_ATTEMPTS_PER_PROVIDER = 2
+MIN_IMAGE_DIMENSION = 256
+QUOTE_OVERLAY_PROBABILITY = 0.5  # ~50% of image posts will display the quote on the image
+
+_FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/segoeuib.ttf",
+    "C:/Windows/Fonts/calibrib.ttf",
+    "C:/Windows/Fonts/georgia.ttf",
+]
 
 
-def build_image_prompt(quote: str, genre: str) -> str:
+def build_image_prompt(quote: str, genre: str, *, for_overlay: bool = False) -> str:
     """Create a moody, text-free visual prompt matching the quote and genre."""
+    composition_note = (
+        "Leave a calm, slightly darker, uncluttered area near the center for readability. "
+        if for_overlay
+        else "Clean, striking editorial composition. "
+    )
     return (
         f"Minimalist, moody, cinematic illustration representing the mood of this {genre}: "
         f'"{quote}". '
-        "Dry humor, slightly melancholic, cool muted color palette, clean composition, "
+        f"{composition_note}"
+        "Dry humor, slightly melancholic, cool muted color palette, "
         "subtle film grain, atmospheric lighting. "
         "Strictly NO text, NO words, NO letters, NO captions, NO watermarks."
     )
@@ -120,15 +144,172 @@ def _generate_with_gemini(prompt: str) -> bytes:
     return image_bytes
 
 
-def generate_image(quote: str, genre: str) -> tuple[bytes | None, str | None, str]:
-    """Generate an accompanying image for the quote.
+def _basic_image_check(image_bytes: bytes) -> tuple[bool, str]:
+    """Verify the bytes form a valid, non-blank image with usable dimensions."""
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            img = img.convert("RGB")
+            width, height = img.size
+            if width < MIN_IMAGE_DIMENSION or height < MIN_IMAGE_DIMENSION:
+                return False, f"image too small ({width}x{height})"
+            stat = ImageStat.Stat(img)
+            avg_stddev = sum(stat.stddev) / 3.0
+            if avg_stddev < 6.0:
+                return False, f"image appears blank or nearly solid color (stddev={avg_stddev:.1f})"
+        return True, "ok"
+    except Exception as exc:
+        return False, f"invalid image bytes: {exc}"
 
-    Returns (image_bytes_or_none, provider_name_or_none, alt_text).
-    Never raises if all providers fail — returns (None, None, alt_text) so the
-    bot can still post the quote as text-only.
+
+def fact_check_image(image_bytes: bytes, quote: str, genre: str) -> tuple[bool, str]:
+    """Fact-check the generated image to reject gibberish, corrupted, or off-topic output."""
+    ok, reason = _basic_image_check(image_bytes)
+    if not ok:
+        return False, reason
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        # No vision model available; rely on basic integrity check.
+        return True, "basic check passed (no GEMINI_API_KEY for vision check)"
+
+    vision_model = os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_VISION_MODEL
+    prompt = (
+        f'You are a strict quality checker for a social media quote bot.\n'
+        f'The image should visually match the mood/meaning of this {genre} quote:\n"{quote}"\n\n'
+        "Inspect the image carefully and FAIL it if ANY of these are true:\n"
+        "1. It is gibberish, abstract glitchy noise, corrupted, or heavily distorted.\n"
+        "2. It contains unwanted garbled/misspelled text, random letters, or watermarks.\n"
+        "3. It is completely unrelated to the quote or its mood.\n"
+        "4. It has glaringly broken anatomy or nonsensical artifacts.\n\n"
+        "Reply ONLY with valid JSON (no markdown fences):\n"
+        '{"pass": true, "reason": "short explanation"} or {"pass": false, "reason": "short explanation"}'
+    )
+
+    try:
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=vision_model,
+            contents=[
+                types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
+                prompt,
+            ],
+            config=types.GenerateContentConfig(
+                temperature=0.1,
+                max_output_tokens=100,
+            ),
+        )
+        raw = (response.text or "").strip()
+        raw = raw.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+        data = json.loads(raw)
+        passed = bool(data.get("pass", False))
+        reason = str(data.get("reason", "")).strip() or ("passed" if passed else "rejected")
+        return passed, reason
+    except Exception as exc:
+        print(f"Vision fact-check error (allowing after basic check): {exc}")
+        return True, f"basic check passed (vision check unavailable: {exc})"
+
+
+def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    for path in _FONT_CANDIDATES:
+        if os.path.exists(path):
+            try:
+                return ImageFont.truetype(path, size=size)
+            except OSError:
+                continue
+    return ImageFont.load_default()
+
+
+def overlay_quote_on_image(image_bytes: bytes, quote: str, genre: str) -> bytes:
+    """Render the exact quote cleanly onto the verified image (zero AI spelling errors)."""
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        base = img.convert("RGBA")
+
+    width, height = base.size
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    # Subtle full-frame darkening for cohesive moody contrast.
+    draw.rectangle([(0, 0), (width, height)], fill=(10, 12, 18, 85))
+
+    font_size = max(24, int(min(width, height) * 0.055))
+    font = _load_font(font_size)
+    label_font = _load_font(max(14, int(font_size * 0.42)))
+
+    # Wrap text to fit comfortably inside the card.
+    max_chars_per_line = max(18, min(30, int(width / (font_size * 0.62))))
+    lines = textwrap.wrap(quote, width=max_chars_per_line)
+    wrapped = "\n".join(lines)
+
+    bbox = draw.multiline_textbbox((0, 0), wrapped, font=font, spacing=10, align="center")
+    text_w = bbox[2] - bbox[0]
+    text_h = bbox[3] - bbox[1]
+
+    pad_x = int(width * 0.07)
+    pad_y = int(height * 0.06)
+    card_w = min(width - int(width * 0.08), text_w + pad_x * 2)
+    card_h = min(height - int(height * 0.12), text_h + pad_y * 2 + int(font_size * 1.1))
+    card_x0 = (width - card_w) // 2
+    card_y0 = (height - card_h) // 2
+    card_x1 = card_x0 + card_w
+    card_y1 = card_y0 + card_h
+
+    # Translucent dark rounded card behind the quote for guaranteed readability.
+    radius = max(14, int(min(width, height) * 0.03))
+    draw.rounded_rectangle(
+        [(card_x0, card_y0), (card_x1, card_y1)],
+        radius=radius,
+        fill=(12, 14, 20, 185),
+        outline=(255, 255, 255, 45),
+        width=2,
+    )
+
+    genre_label = genre.split("(", 1)[0].strip().upper()
+    label_bbox = draw.textbbox((0, 0), genre_label, font=label_font)
+    label_w = label_bbox[2] - label_bbox[0]
+    label_h = label_bbox[3] - label_bbox[1]
+    label_y = card_y0 + int(pad_y * 0.55)
+    draw.text(
+        ((width - label_w) // 2, label_y),
+        genre_label,
+        font=label_font,
+        fill=(180, 195, 220, 200),
+    )
+
+    text_x = (width - text_w) // 2
+    text_y = label_y + label_h + int(pad_y * 0.45)
+    draw.multiline_text(
+        (text_x, text_y),
+        wrapped,
+        font=font,
+        fill=(245, 247, 252, 255),
+        spacing=10,
+        align="center",
+    )
+
+    combined = Image.alpha_composite(base, overlay).convert("RGB")
+    out = io.BytesIO()
+    combined.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
+def generate_image(
+    quote: str,
+    genre: str,
+    *,
+    overlay_quote: bool | None = None,
+) -> tuple[bytes | None, str | None, str, bool]:
+    """Generate and fact-check an accompanying image for the quote.
+
+    Returns (image_bytes_or_none, provider_name_or_none, alt_text, has_quote_overlay).
+    Never raises if all providers fail — returns (None, None, alt_text, False) so the
+    bot can still post the quote as text-only rather than gibberish.
     """
-    prompt = build_image_prompt(quote, genre)
-    alt_text = f"Minimalist moody illustration for the quote: {quote}"[:950]
+    if overlay_quote is None:
+        overlay_quote = random.random() < QUOTE_OVERLAY_PROBABILITY
+
+    prompt = build_image_prompt(quote, genre, for_overlay=overlay_quote)
+    alt_suffix = " with the quote text overlaid cleanly." if overlay_quote else ""
+    alt_text = f"Minimalist moody illustration for the quote: {quote}{alt_suffix}"[:950]
 
     providers = []
     if os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.environ.get("CLOUDFLARE_API_KEY", "").strip():
@@ -140,19 +321,35 @@ def generate_image(quote: str, genre: str) -> tuple[bytes | None, str | None, st
 
     if not providers:
         print("No image generation API keys configured; posting text-only.")
-        return None, None, alt_text
+        return None, None, alt_text, False
 
     for name, fn in providers:
-        print(f"Generating image with {name}...")
-        try:
-            image_bytes = fn(prompt)
-            print(f"Image generated via {name} ({len(image_bytes):,} bytes).")
-            return image_bytes, name, alt_text
-        except urllib.error.HTTPError as exc:
-            body = exc.read().decode("utf-8", errors="ignore")[:300]
-            print(f"Image provider '{name}' HTTP {exc.code}: {body}")
-        except Exception as exc:
-            print(f"Image provider '{name}' failed: {exc}")
+        for attempt in range(1, MAX_IMAGE_ATTEMPTS_PER_PROVIDER + 1):
+            print(
+                f"Generating image with {name} "
+                f"(attempt {attempt}/{MAX_IMAGE_ATTEMPTS_PER_PROVIDER}, overlay={overlay_quote})..."
+            )
+            try:
+                image_bytes = fn(prompt)
+            except urllib.error.HTTPError as exc:
+                body = exc.read().decode("utf-8", errors="ignore")[:300]
+                print(f"Image provider '{name}' HTTP {exc.code}: {body}")
+                if exc.code in (400, 401, 403, 404):
+                    break
+                continue
+            except Exception as exc:
+                print(f"Image provider '{name}' failed: {exc}")
+                break
 
-    print("All image providers failed; falling back to text-only post.")
-    return None, None, alt_text
+            passed, reason = fact_check_image(image_bytes, quote, genre)
+            if passed:
+                print(f"Image fact-check PASSED ({name}): {reason}")
+                if overlay_quote:
+                    image_bytes = overlay_quote_on_image(image_bytes, quote, genre)
+                    print("Overlaid exact quote text onto image.")
+                return image_bytes, name, alt_text, overlay_quote
+
+            print(f"Image fact-check FAILED ({name}, attempt {attempt}): {reason}")
+
+    print("No image passed fact-checking; posting text-only instead of gibberish.")
+    return None, None, alt_text, False

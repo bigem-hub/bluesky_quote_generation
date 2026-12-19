@@ -191,7 +191,7 @@ def _post_json(url: str, payload: dict, headers: dict[str, str]) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _call_gemini(prompt: str) -> str:
+def _call_gemini(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     api_key = os.environ["GEMINI_API_KEY"].strip()
     model = os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
     client = genai.Client(api_key=api_key)
@@ -199,9 +199,9 @@ def _call_gemini(prompt: str) -> str:
         model=model,
         contents=prompt,
         config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_INSTRUCTION,
+            system_instruction=system_instruction,
             temperature=1.0,
-            max_output_tokens=120,
+            max_output_tokens=max_tokens,
         ),
     )
     return response.text or ""
@@ -213,6 +213,8 @@ def _call_openai_compat(
     url: str,
     api_key: str,
     model: str,
+    system_instruction: str = SYSTEM_INSTRUCTION,
+    max_tokens: int = 120,
     extra_headers: dict[str, str] | None = None,
 ) -> str:
     headers = {"Authorization": f"Bearer {api_key}"}
@@ -221,11 +223,11 @@ def _call_openai_compat(
     payload = {
         "model": model,
         "messages": [
-            {"role": "system", "content": SYSTEM_INSTRUCTION},
+            {"role": "system", "content": system_instruction},
             {"role": "user", "content": prompt},
         ],
         "temperature": 1.0,
-        "max_tokens": 120,
+        "max_tokens": max_tokens,
     }
     data = _post_json(url, payload, headers)
     choices = data.get("choices") or []
@@ -234,7 +236,7 @@ def _call_openai_compat(
     return str(choices[0]["message"]["content"])
 
 
-def _call_groq(prompt: str) -> str:
+def _call_groq(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     api_key = os.environ["GROQ_API_KEY"].strip()
     model = os.environ.get("GROQ_MODEL", "").strip() or DEFAULT_GROQ_MODEL
     return _call_openai_compat(
@@ -242,10 +244,12 @@ def _call_groq(prompt: str) -> str:
         url="https://api.groq.com/openai/v1/chat/completions",
         api_key=api_key,
         model=model,
+        system_instruction=system_instruction,
+        max_tokens=max_tokens,
     )
 
 
-def _call_openrouter(prompt: str) -> str:
+def _call_openrouter(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     api_key = os.environ["OPENROUTER_API_KEY"].strip()
     model = os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_OPENROUTER_MODEL
     return _call_openai_compat(
@@ -253,11 +257,13 @@ def _call_openrouter(prompt: str) -> str:
         url="https://openrouter.ai/api/v1/chat/completions",
         api_key=api_key,
         model=model,
+        system_instruction=system_instruction,
+        max_tokens=max_tokens,
         extra_headers={"HTTP-Referer": "https://github.com", "X-Title": "Bluesky Quotes Bot"},
     )
 
 
-def _call_deepseek(prompt: str) -> str:
+def _call_deepseek(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     api_key = os.environ["DEEPSEEK_API_KEY"].strip()
     model = os.environ.get("DEEPSEEK_MODEL", "").strip() or DEFAULT_DEEPSEEK_MODEL
     return _call_openai_compat(
@@ -265,10 +271,12 @@ def _call_deepseek(prompt: str) -> str:
         url="https://api.deepseek.com/chat/completions",
         api_key=api_key,
         model=model,
+        system_instruction=system_instruction,
+        max_tokens=max_tokens,
     )
 
 
-def _call_cloudflare_text(prompt: str) -> str:
+def _call_cloudflare_text(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     account_id = os.environ["CLOUDFLARE_ACCOUNT_ID"].strip()
     api_key = os.environ["CLOUDFLARE_API_KEY"].strip()
     url = (
@@ -277,10 +285,10 @@ def _call_cloudflare_text(prompt: str) -> str:
     )
     payload = {
         "messages": [
-            {"role": "system", "content": SYSTEM_INSTRUCTION},
+            {"role": "system", "content": system_instruction},
             {"role": "user", "content": prompt},
         ],
-        "max_tokens": 120,
+        "max_tokens": max_tokens,
     }
     data = _post_json(url, payload, {"Authorization": f"Bearer {api_key}"})
     if not data.get("success", True):
@@ -288,12 +296,12 @@ def _call_cloudflare_text(prompt: str) -> str:
     return str((data.get("result") or {}).get("response", ""))
 
 
-def _call_ollama(prompt: str) -> str:
+def _call_ollama(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     host = os.environ["OLLAMA_HOST"].strip().rstrip("/")
     model = os.environ.get("OLLAMA_MODEL", "").strip() or DEFAULT_OLLAMA_MODEL
     payload = {
         "model": model,
-        "system": SYSTEM_INSTRUCTION,
+        "system": system_instruction,
         "prompt": prompt,
         "stream": False,
     }
@@ -317,6 +325,68 @@ def _available_providers() -> list[tuple[str, Callable[[str], str]]]:
     if os.environ.get("OLLAMA_HOST", "").strip():
         providers.append(("ollama", _call_ollama))
     return providers
+
+
+FALLBACK_SONGS = [
+    ("Space Song", "Beach House"),
+    ("After Dark", "Mr.Kitty"),
+    ("Chamber of Reflection", "Mac DeMarco"),
+    ("Apocalypse", "Cigarettes After Sex"),
+    ("No Surprises", "Radiohead"),
+    ("505", "Arctic Monkeys"),
+    ("Sweater Weather", "The Neighbourhood"),
+    ("Resonance", "HOME"),
+    ("My Kind of Woman", "Mac DeMarco"),
+    ("Sunsetz", "Cigarettes After Sex"),
+    ("Dark Beach", "Pastel Ghost"),
+    ("Feel Good Inc.", "Gorillaz"),
+    ("Creep", "Radiohead"),
+    ("Freaks", "Surf Curse"),
+    ("Jealous", "Eyedress"),
+    ("YKWIM?", "Yot Club"),
+    ("Lovers Rock", "TV Girl"),
+    ("Not Allowed", "TV Girl"),
+    ("Cigarettes out the Window", "TV Girl"),
+    ("K.", "Cigarettes After Sex"),
+]
+
+_MUSIC_SYSTEM_INSTRUCTION = """You recommend one real, well-known song that fits the mood of a short darkly funny / moody quote.
+Hard rules:
+- Output ONLY a single line in the exact format: Title — Artist
+- Pick a real song that actually exists (indie, alt, lo-fi, dream pop, post-punk, bedroom pop, dry sad-banger vibe).
+- No quotes around the title, no links, no extra words, no explanation.
+"""
+
+
+def _parse_music_line(raw: str) -> tuple[str, str] | None:
+    line = raw.strip().splitlines()[0].strip() if raw.strip() else ""
+    for sep in (" — ", " – ", " - ", " by "):
+        if sep in line:
+            parts = line.split(sep, 1)
+            title = parts[0].strip().strip('"\'♪ ')
+            artist = parts[1].strip().strip('"\' ')
+            if 1 <= len(title) <= 60 and 1 <= len(artist) <= 50:
+                return title, artist
+    return None
+
+
+def generate_music_pick(quote: str, genre: str) -> tuple[str, str, str]:
+    """Return (song_title, artist, source) matching the quote's mood."""
+    prompt = (
+        f'Pick one real song that matches the mood of this {genre} quote:\n"{quote}"\n'
+        "Reply strictly as: Title — Artist"
+    )
+    for provider_name, call_fn in _available_providers():
+        try:
+            raw_text = call_fn(prompt, system_instruction=_MUSIC_SYSTEM_INSTRUCTION, max_tokens=40)
+            parsed = _parse_music_line(raw_text)
+            if parsed:
+                return parsed[0], parsed[1], provider_name
+        except Exception as exc:
+            print(f"Music pick via {provider_name} failed: {exc}")
+
+    title, artist = random.choice(FALLBACK_SONGS)
+    return title, artist, "fallback"
 
 
 def pick_fallback_quote(fallback_path: Path, past_quotes: list[str]) -> str:
