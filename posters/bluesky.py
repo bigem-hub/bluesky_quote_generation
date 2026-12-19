@@ -1,0 +1,81 @@
+"""Bluesky poster implementation using the atproto library."""
+
+from __future__ import annotations
+
+import os
+import time
+
+from atproto import Client
+
+
+class BlueskyPoster:
+    """Posts text updates to Bluesky using an app password."""
+
+    def __init__(
+        self,
+        handle: str | None = None,
+        app_password: str | None = None,
+        max_retries: int = 3,
+        retry_delay_seconds: float = 3.0,
+    ) -> None:
+        self.handle = (handle if handle is not None else os.environ.get("BSKY_HANDLE", "")).strip()
+        self.app_password = (
+            app_password
+            if app_password is not None
+            else os.environ.get("BSKY_APP_PASSWORD", "")
+        ).strip()
+        self.max_retries = max_retries
+        self.retry_delay_seconds = retry_delay_seconds
+
+    def _validate_credentials(self) -> None:
+        missing = []
+        if not self.handle:
+            missing.append("BSKY_HANDLE")
+        if not self.app_password:
+            missing.append("BSKY_APP_PASSWORD")
+        if missing:
+            raise EnvironmentError(
+                f"Missing required Bluesky environment variable(s): {', '.join(missing)}"
+            )
+
+    def post(
+        self,
+        text: str,
+        image: bytes | None = None,
+        image_alt: str = "",
+    ) -> str:
+        """Post text (and optional image) to Bluesky with retries. Returns the post URI."""
+        self._validate_credentials()
+        last_error: Exception | None = None
+
+        for attempt in range(1, self.max_retries + 1):
+            try:
+                mode = "with image" if image else "text-only"
+                print(
+                    f"Posting to Bluesky as @{self.handle} ({mode}, "
+                    f"attempt {attempt}/{self.max_retries})..."
+                )
+                client = Client()
+                client.login(self.handle, self.app_password)
+                if image:
+                    response = client.send_image(
+                        text=text,
+                        image=image,
+                        image_alt=image_alt or text,
+                    )
+                else:
+                    response = client.send_post(text=text)
+                uri = getattr(response, "uri", "")
+                print(f"Posted successfully! URI: {uri}")
+                return uri
+            except Exception as exc:
+                last_error = exc
+                print(f"Bluesky post failed on attempt {attempt}/{self.max_retries}: {exc}")
+                if attempt < self.max_retries:
+                    wait_seconds = self.retry_delay_seconds * attempt
+                    print(f"Retrying in {wait_seconds:.0f}s...")
+                    time.sleep(wait_seconds)
+
+        raise RuntimeError(
+            f"Failed to post to Bluesky after {self.max_retries} attempts. Last error: {last_error}"
+        ) from last_error
