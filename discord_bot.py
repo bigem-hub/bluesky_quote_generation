@@ -263,8 +263,27 @@ async def before_auto_post() -> None:
 BLUESKY_INTERVAL_SECONDS = 10 * 60
 
 
+def _seconds_since_last_post(repo: str) -> float | None:
+    """Return seconds elapsed since the latest timestamp in GitHub's posted.json."""
+    url = f"https://raw.githubusercontent.com/{repo}/main/posted.json?t={int(datetime.now(timezone.utc).timestamp())}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "hollow-wisdom-discord-bot/1.0", "Cache-Control": "no-cache"},
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    if not isinstance(data, list) or not data:
+        return None
+    latest = data[-1]
+    if not isinstance(latest, dict) or not latest.get("timestamp"):
+        return None
+    dt = datetime.fromisoformat(str(latest["timestamp"]).replace("Z", "+00:00"))
+    return max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
+
+
 def _seconds_since_last_workflow_run(repo: str, gh_token: str) -> float | None:
-    """Return seconds elapsed since the most recent post.yml run started (or None if unknown)."""
+    """Return seconds elapsed since the most recent post.yml run started (or 0 if active)."""
     url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/runs?per_page=1"
     headers = {
         "Accept": "application/vnd.github+json",
@@ -291,17 +310,27 @@ def _seconds_since_last_workflow_run(repo: str, gh_token: str) -> float | None:
 
 
 def _trigger_github_bluesky_workflow() -> str:
-    """Trigger the GitHub Actions Bluesky workflow only if >= 10 minutes have elapsed."""
+    """Trigger post.yml in exact sync with posted.json (the same timestamp the website timer uses)."""
     gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
     repo = os.environ.get("GITHUB_REPO", "bigem-hub/bluesky_quote_generation").strip()
 
     try:
-        elapsed = _seconds_since_last_workflow_run(repo, gh_token)
-        if elapsed is not None and elapsed < BLUESKY_INTERVAL_SECONDS:
-            remaining = int(BLUESKY_INTERVAL_SECONDS - elapsed)
-            return f"SKIP (last run {int(elapsed)}s ago, next in {remaining}s)"
+        # 1. Never overlap an active run or trigger right after another run started.
+        run_elapsed = _seconds_since_last_workflow_run(repo, gh_token)
+        if run_elapsed is not None and run_elapsed < 120:
+            return f"SKIP (active/recent run {int(run_elapsed)}s ago)"
+
+        # 2. Match the exact timestamp used by docs/index.html (last post + 10 minutes).
+        post_elapsed = _seconds_since_last_post(repo)
+        if post_elapsed is not None:
+            if post_elapsed < BLUESKY_INTERVAL_SECONDS:
+                remaining = int(BLUESKY_INTERVAL_SECONDS - post_elapsed)
+                return f"SKIP (last post {int(post_elapsed)}s ago, next in {remaining}s)"
+        elif run_elapsed is not None and run_elapsed < BLUESKY_INTERVAL_SECONDS:
+            remaining = int(BLUESKY_INTERVAL_SECONDS - run_elapsed)
+            return f"SKIP (last run {int(run_elapsed)}s ago, next in {remaining}s)"
     except Exception as exc:
-        print(f"Could not check last workflow run time ({exc}); skipping to avoid double-post.")
+        print(f"Could not check last post/run time ({exc}); skipping to avoid double-post.")
         return "SKIP (check failed)"
 
     url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/dispatches"
@@ -322,9 +351,9 @@ def _trigger_github_bluesky_workflow() -> str:
         return f"TRIGGERED (HTTP {resp.status})"
 
 
-@tasks.loop(minutes=1)
+@tasks.loop(seconds=15)
 async def bluesky_trigger_loop() -> None:
-    """Check every minute and trigger Bluesky only when a full 10 minutes have passed."""
+    """Check every 15s and trigger Bluesky right when the website timer hits 00:00."""
     gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
     if gh_token:
         try:
