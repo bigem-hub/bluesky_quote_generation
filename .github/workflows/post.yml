@@ -63,13 +63,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cp posted.json docs/posted.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add posted.json
+          git add posted.json docs/posted.json
           if git diff --staged --quiet; then
             echo "No changes to posted.json; skipping commit."
           else
-            git commit -m "Update posted.json [skip ci]"
+            git commit -m "Update posted.json"
             git pull --rebase origin main
             git push
           fi
