@@ -20,6 +20,8 @@ import io
 import json
 import os
 import threading
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -105,6 +107,8 @@ class QuotesBot(discord.Client):
         print(f"Synced {len(synced)} slash command(s): {', '.join(c.name for c in synced)}")
         if not auto_post_loop.is_running():
             auto_post_loop.start()
+        if not bluesky_trigger_loop.is_running():
+            bluesky_trigger_loop.start()
 
     async def on_ready(self) -> None:
         print(f"Logged in as {self.user} (in {len(self.guilds)} server(s))")
@@ -252,6 +256,71 @@ async def auto_post_loop() -> None:
 
 @auto_post_loop.before_loop
 async def before_auto_post() -> None:
+    await bot.wait_until_ready()
+
+
+def _trigger_github_bluesky_workflow() -> str:
+    """Trigger the GitHub Actions Bluesky workflow via REST API."""
+    gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    repo = os.environ.get("GITHUB_REPO", "bigem-hub/bluesky_quote_generation").strip()
+    url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/dispatches"
+    payload = json.dumps({"ref": "main"}).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {gh_token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "Content-Type": "application/json",
+            "User-Agent": "hollow-wisdom-discord-bot/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return f"HTTP {resp.status}"
+
+
+@tasks.loop(minutes=10)
+async def bluesky_trigger_loop() -> None:
+    """Trigger exact 10-minute Bluesky posts without relying on GitHub cron delays."""
+    gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    if gh_token:
+        try:
+            result = await asyncio.to_thread(_trigger_github_bluesky_workflow)
+            print(f"Triggered Bluesky GitHub Actions workflow ({result}).")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")[:250]
+            print(f"Failed to trigger Bluesky workflow: HTTP {exc.code}: {detail}")
+        except Exception as exc:
+            print(f"Failed to trigger Bluesky workflow: {exc}")
+        return
+
+    bsky_handle = os.environ.get("BSKY_HANDLE", "").strip()
+    bsky_password = os.environ.get("BSKY_APP_PASSWORD", "").strip()
+    if bsky_handle and bsky_password:
+        try:
+            from posters import BlueskyPoster
+
+            post_text, image_bytes, record = await generate_payload_async()
+            poster = BlueskyPoster(max_retries=3)
+            await asyncio.to_thread(
+                poster.post,
+                post_text,
+                image=image_bytes,
+                image_alt=f"Minimalist moody illustration for the quote: {post_text}",
+            )
+            record["posted_to"] = ["bluesky-render"]
+            history = load_posted(POSTED_PATH)
+            history.append(record)
+            save_posted(POSTED_PATH, history)
+            print("Posted directly to Bluesky from Render.")
+        except Exception as exc:
+            print(f"Direct Bluesky post failed: {exc}")
+
+
+@bluesky_trigger_loop.before_loop
+async def before_bluesky_trigger() -> None:
     await bot.wait_until_ready()
 
 
