@@ -362,6 +362,11 @@
     }
 
     function getNextSlot(nowMs) {
+      if (lastPostTimestamp && lastPostTimestamp <= nowMs) {
+        const elapsed = nowMs - lastPostTimestamp;
+        const nextIndex = Math.floor(elapsed / INTERVAL_MS) + 1;
+        return lastPostTimestamp + nextIndex * INTERVAL_MS;
+      }
       const nextMs = Math.ceil(nowMs / INTERVAL_MS) * INTERVAL_MS;
       return nextMs === nowMs ? nowMs + INTERVAL_MS : nextMs;
     }
@@ -376,6 +381,8 @@
       return `${Math.floor(hrs / 24)}d ago`;
     }
 
+    let lastPollMs = 0;
+
     function tick() {
       const now = new Date();
       const nowMs = now.getTime();
@@ -385,10 +392,14 @@
       const mins = Math.floor(totalSec / 60);
       const secs = totalSec % 60;
 
-      countdownEl.textContent = `${pad(mins)}:${pad(secs)}`;
-      statusLabelEl.textContent = remainingMs <= 5000 ? "Triggering now" : "Next post in";
+      // Detect if we are just past an expected post slot waiting for the new post to land.
+      const sinceLastMs = lastPostTimestamp ? nowMs - lastPostTimestamp : null;
+      const overdue = sinceLastMs !== null && sinceLastMs >= INTERVAL_MS && sinceLastMs < INTERVAL_MS + 120000;
 
-      const progress = 1 - remainingMs / INTERVAL_MS;
+      countdownEl.textContent = overdue ? "00:00" : `${pad(mins)}:${pad(secs)}`;
+      statusLabelEl.textContent = overdue || remainingMs <= 5000 ? "Posting soon" : "Next post in";
+
+      const progress = overdue ? 1 : 1 - remainingMs / INTERVAL_MS;
       ringEl.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - progress)}`;
 
       const nextDate = new Date(nextMs);
@@ -400,44 +411,68 @@
         lastAgoEl.textContent = ago;
         latestTimeEl.textContent = ago;
       }
+
+      // Poll faster (every 10s) when a post is due/overdue, otherwise every 30s.
+      const pollInterval = overdue || remainingMs <= 30000 ? 10000 : 30000;
+      if (nowMs - lastPollMs >= pollInterval) {
+        loadPosted();
+      }
+    }
+
+    function applyPostedData(data) {
+      totalPostedEl.textContent = String(data.length);
+      const latest = data[data.length - 1];
+      if (latest && latest.quote) {
+        latestQuoteEl.textContent = `“${latest.quote}”`;
+        latestGenreEl.textContent = (latest.theme || "quote").split("(")[0].trim();
+        latestSourceEl.textContent = latest.source ? `via ${latest.source}` : "bluesky";
+        if (latest.timestamp) {
+          const parsed = Date.parse(latest.timestamp);
+          if (!Number.isNaN(parsed)) lastPostTimestamp = parsed;
+        }
+      } else {
+        latestQuoteEl.textContent = "Waiting for the first scheduled upload.";
+        latestGenreEl.textContent = "—";
+      }
     }
 
     async function loadPosted() {
-      for (const url of POSTED_SOURCES) {
-        try {
-          const cacheBust = url.startsWith("http") ? `?t=${Date.now()}` : "";
-          const res = await fetch(url + cacheBust, { cache: "no-store" });
-          if (!res.ok) continue;
-          const data = await res.json();
-          if (!Array.isArray(data)) continue;
+      lastPollMs = Date.now();
+      let bestData = null;
+      let bestTs = -1;
 
-          totalPostedEl.textContent = String(data.length);
-          const latest = data[data.length - 1];
-          if (latest && latest.quote) {
-            latestQuoteEl.textContent = `“${latest.quote}”`;
-            latestGenreEl.textContent = (latest.theme || "quote").split("(")[0].trim();
-            latestSourceEl.textContent = latest.source ? `via ${latest.source}` : "bluesky";
-            if (latest.timestamp) {
-              const parsed = Date.parse(latest.timestamp);
-              if (!Number.isNaN(parsed)) lastPostTimestamp = parsed;
+      await Promise.all(
+        POSTED_SOURCES.map(async (url) => {
+          try {
+            const sep = url.includes("?") ? "&" : "?";
+            const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!Array.isArray(data)) return;
+            const latest = data[data.length - 1];
+            const ts = latest && latest.timestamp ? Date.parse(latest.timestamp) : 0;
+            const score = Number.isNaN(ts) ? 0 : ts;
+            if (!bestData || score > bestTs || (score === bestTs && data.length > bestData.length)) {
+              bestData = data;
+              bestTs = score;
             }
-          } else {
-            latestQuoteEl.textContent = "Waiting for the first scheduled upload.";
-            latestGenreEl.textContent = "—";
+          } catch (_) {
+            // Ignore unreachable source.
           }
-          tick();
-          return;
-        } catch (_) {
-          // Try next fallback source.
-        }
+        })
+      );
+
+      if (bestData) {
+        applyPostedData(bestData);
+        tick();
+      } else if (!lastPostTimestamp) {
+        latestQuoteEl.textContent = "Could not load posted.json right now.";
       }
-      latestQuoteEl.textContent = "Could not load posted.json right now.";
     }
 
     tick();
     loadPosted();
     setInterval(tick, 1000);
-    setInterval(loadPosted, 60000);
   </script>
 </body>
 </html>
