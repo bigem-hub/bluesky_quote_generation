@@ -66,6 +66,7 @@ def _build_quote_payload() -> tuple[str, bytes | None, dict]:
     record = {
         "quote": quote,
         "theme": theme,
+        "last_theme": theme,
         "source": source,
         "image_source": image_source,
         "image_overlay": has_overlay,

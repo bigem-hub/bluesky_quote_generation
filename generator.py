@@ -28,12 +28,18 @@ MAX_ATTEMPTS_PER_PROVIDER = 3
 REQUEST_TIMEOUT_SECONDS = 30
 
 THEMES = [
-    "one-liner",
-    "anti-motivation (fake inspiration that goes wrong)",
-    "deadpan observation",
-    "3am thought",
-    "dark humor aphorism",
-    "fake wisdom",
+    "life",
+    "sadness",
+    "reality",
+    "people",
+    "loneliness",
+    "time",
+    "overthinking",
+    "love and heartbreak",
+    "growing up",
+    "hope (the tired kind)",
+    "money and survival",
+    "fake friends and real ones",
 ]
 
 SYSTEM_INSTRUCTION = """You write short, punchy, original social media quotes for Bluesky.
@@ -45,7 +51,9 @@ Persona:
 
 Hard rules:
 - Output ONLY the quote text itself (no surrounding quotes, no labels, no preamble, no explanation).
-- Strictly under 140 characters (aim for 40 to 120 characters—short and punchy).
+- Strictly under 140 characters (aim for 40 to 125 characters).
+- One or two sentences only (never three or more).
+- Clearly about the chosen theme.
 - No hashtags.
 - No URLs or links.
 - At most 1 emoji (0 emojis is often funnier).
@@ -130,6 +138,38 @@ def is_too_similar(candidate: str, past_quotes: Iterable[str]) -> tuple[bool, st
     return False, ""
 
 
+def get_last_theme(history: Iterable[dict | str]) -> str | None:
+    """Return the most recent theme stored in posted.json (checks last_theme and theme)."""
+    for entry in reversed(list(history)):
+        if isinstance(entry, dict):
+            value = str(entry.get("last_theme") or entry.get("theme") or "").strip()
+            if value:
+                return value
+    return None
+
+
+def pick_theme(history: Iterable[dict | str], requested_theme: str | None = None) -> str:
+    """Choose a random theme while avoiding repeating the last used theme."""
+    if requested_theme:
+        return requested_theme
+    last_theme = get_last_theme(history)
+    candidates = [t for t in THEMES if t != last_theme]
+    return random.choice(candidates if candidates else THEMES)
+
+
+def count_sentences(text: str) -> int:
+    """Count sentences by splitting on terminal punctuation (. ! ?) outside quotes."""
+    cleaned = text.strip()
+    if not cleaned:
+        return 0
+    # Strip quoted snippets so "'how are you?'" doesn't artificially inflate sentence count.
+    unquoted = re.sub(r"(['\"\u201c])[^'\"\u201d]*\1", " ", cleaned)
+    # Collapse ellipses so "..." counts as a single pause rather than 3 sentences.
+    normalized = re.sub(r"\.{2,}", ".", unquoted)
+    parts = [p.strip() for p in re.split(r"[.!?]+", normalized) if re.search(r"[a-zA-Z0-9]", p)]
+    return max(1, len(parts))
+
+
 def validate_quote(text: str, past_quotes: Iterable[str]) -> tuple[bool, str]:
     """Validate a candidate quote against all content and uniqueness rules."""
     cleaned = text.strip()
@@ -137,6 +177,9 @@ def validate_quote(text: str, past_quotes: Iterable[str]) -> tuple[bool, str]:
         return False, "quote is empty"
     if len(cleaned) >= MAX_QUOTE_LENGTH:
         return False, f"quote is {len(cleaned)} characters (must be under {MAX_QUOTE_LENGTH})"
+    sentence_count = count_sentences(cleaned)
+    if sentence_count > 2:
+        return False, f"quote has {sentence_count} sentences (must be 1 or 2 sentences)"
     if _URL_PATTERN.search(cleaned):
         return False, "quote contains a URL or link"
     if _HASHTAG_PATTERN.search(cleaned):
@@ -168,13 +211,18 @@ def _clean_model_output(raw: str) -> str:
 
 
 def _build_prompt(theme: str, recent_quotes: list[str], feedback: str | None = None) -> str:
-    parts = [f'Write one original quote in the genre: "{theme}".']
+    parts = [
+        f'Chosen theme: "{theme}".\n'
+        f'Write one original quote that is clearly about "{theme}". '
+        "Keep it cool, a little sad, darkly funny, 1 or 2 sentences, strictly under 140 characters, "
+        "no hashtags, no links, max 1 emoji."
+    ]
     if recent_quotes:
         formatted = "\n".join(f"- {q}" for q in recent_quotes)
         parts.append("Do not repeat or resemble these previous quotes:\n" + formatted)
     if feedback:
         parts.append(
-            f"Your previous draft was rejected ({feedback}). Write a completely fresh quote that fixes this."
+            f"Your previous draft was rejected ({feedback}). Write a completely fresh quote about \"{theme}\" that fixes this."
         )
     return "\n\n".join(parts)
 
@@ -368,7 +416,7 @@ def generate_quote(
     """
     past_quotes = extract_quote_texts(history)
     recent_quotes = past_quotes[-HISTORY_LIMIT:]
-    chosen_theme = theme or random.choice(THEMES)
+    chosen_theme = pick_theme(history, theme)
 
     providers = _available_providers()
     if not providers:

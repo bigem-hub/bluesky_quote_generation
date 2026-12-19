@@ -100,6 +100,7 @@ def main() -> int:
         {
             "quote": quote,
             "theme": theme,
+            "last_theme": theme,
             "source": source,
             "image_source": image_source,
             "image_overlay": has_overlay,
