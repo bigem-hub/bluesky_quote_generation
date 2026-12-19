@@ -29,9 +29,9 @@ from discord import app_commands
 from discord.ext import tasks
 from dotenv import load_dotenv
 
-from generator import generate_music_pick, generate_quote
+from generator import generate_quote
 from image_generator import generate_image
-from main import FALLBACK_PATH, POSTED_PATH, format_post_text, load_posted, save_posted
+from main import FALLBACK_PATH, POSTED_PATH, load_posted, save_posted
 
 BASE_DIR = Path(__file__).resolve().parent
 CHANNELS_PATH = BASE_DIR / "discord_channels.json"
@@ -56,25 +56,21 @@ def save_channels(channels: dict[str, int]) -> None:
 
 
 def _build_quote_payload() -> tuple[str, bytes | None, dict]:
-    """Run the synchronous quote + music + verified image pipeline."""
+    """Run the synchronous quote + verified image pipeline (no music for Discord)."""
     history = load_posted(POSTED_PATH)
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
-    song_title, artist, music_source = generate_music_pick(quote, theme)
     image_bytes, image_source, _image_alt, has_overlay = generate_image(quote, theme)
-    post_text = format_post_text(quote, song_title, artist)
 
     record = {
         "quote": quote,
         "theme": theme,
         "source": source,
-        "music": f"{song_title} — {artist}",
-        "music_source": music_source,
         "image_source": image_source,
         "image_overlay": has_overlay,
         "posted_to": ["discord-bot"],
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
-    return post_text, image_bytes, record
+    return quote, image_bytes, record
 
 
 async def generate_payload_async() -> tuple[str, bytes | None, dict]:
@@ -116,7 +112,7 @@ class QuotesBot(discord.Client):
 bot = QuotesBot()
 
 
-@bot.tree.command(name="quote", description="Generate and post a fresh quote with music and image")
+@bot.tree.command(name="quote", description="Generate and post a fresh quote with an image")
 async def quote_command(interaction: discord.Interaction) -> None:
     await interaction.response.defer(thinking=True)
     try:

@@ -101,7 +101,9 @@ def main() -> int:
     errors: list[str] = []
     for name, poster in active_posters:
         try:
-            poster.post(post_text, image=image_bytes, image_alt=image_alt)
+            # Music pairing is for Bluesky only; Discord receives just the quote + image.
+            target_text = post_text if name == "bluesky" else quote
+            poster.post(target_text, image=image_bytes, image_alt=image_alt)
             posted_to.append(name)
         except Exception as exc:
             errors.append(f"{name}: {exc}")
