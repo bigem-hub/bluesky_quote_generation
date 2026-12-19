@@ -22,3 +22,6 @@ Thumbs.db
 
 # Local dry-run image preview
 preview.png
+
+# Public Discord bot runtime subscriptions
+discord_channels.json
