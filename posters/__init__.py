@@ -5,5 +5,6 @@ can be added without changing orchestration logic in main.py.
 """
 
 from .bluesky import BlueskyPoster
+from .discord import DiscordPoster
 
-__all__ = ["BlueskyPoster"]
+__all__ = ["BlueskyPoster", "DiscordPoster"]

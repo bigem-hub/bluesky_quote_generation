@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 from generator import generate_music_pick, generate_quote
 from image_generator import generate_image
-from posters import BlueskyPoster
+from posters import BlueskyPoster, DiscordPoster
 
 BASE_DIR = Path(__file__).resolve().parent
 POSTED_PATH = BASE_DIR / "posted.json"
@@ -86,8 +86,29 @@ def main() -> int:
         print("DRY_RUN=true -> Skipping Bluesky post and not saving to posted.json.")
         return 0
 
-    poster = BlueskyPoster(max_retries=3)
-    poster.post(post_text, image=image_bytes, image_alt=image_alt)
+    posters = [
+        ("bluesky", BlueskyPoster(max_retries=3)),
+        ("discord", DiscordPoster(max_retries=3)),
+    ]
+    active_posters = [(name, p) for name, p in posters if p.is_configured()]
+    if not active_posters:
+        raise EnvironmentError(
+            "No posting platform configured. Set BSKY_HANDLE + BSKY_APP_PASSWORD "
+            "and/or DISCORD_WEBHOOK_URL."
+        )
+
+    posted_to: list[str] = []
+    errors: list[str] = []
+    for name, poster in active_posters:
+        try:
+            poster.post(post_text, image=image_bytes, image_alt=image_alt)
+            posted_to.append(name)
+        except Exception as exc:
+            errors.append(f"{name}: {exc}")
+            print(f"ERROR posting to {name}: {exc}")
+
+    if not posted_to:
+        raise RuntimeError(f"All posters failed: {'; '.join(errors)}")
 
     history.append(
         {
@@ -98,11 +119,12 @@ def main() -> int:
             "music_source": music_source,
             "image_source": image_source,
             "image_overlay": has_overlay,
+            "posted_to": posted_to,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         }
     )
     save_posted(POSTED_PATH, history)
-    print(f"Saved quote to {POSTED_PATH.name} (total posted: {len(history)}).")
+    print(f"Saved quote to {POSTED_PATH.name} (posted to: {', '.join(posted_to)}, total: {len(history)}).")
     return 0
 
 

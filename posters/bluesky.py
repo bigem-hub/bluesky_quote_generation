@@ -27,6 +27,10 @@ class BlueskyPoster:
         self.max_retries = max_retries
         self.retry_delay_seconds = retry_delay_seconds
 
+    def is_configured(self) -> bool:
+        """Return True when both BSKY_HANDLE and BSKY_APP_PASSWORD are set."""
+        return bool(self.handle and self.app_password)
+
     def _validate_credentials(self) -> None:
         missing = []
         if not self.handle:
