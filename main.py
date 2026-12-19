@@ -1,4 +1,4 @@
-"""Entrypoint for the Bluesky quotes bot (runs every 30 minutes via GitHub Actions)."""
+"""Entrypoint for the Bluesky quotes bot (runs every 15 minutes via GitHub Actions)."""
 
 from __future__ import annotations
 

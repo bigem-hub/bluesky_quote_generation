@@ -4,10 +4,10 @@ Features:
 - Can be invited to any Discord server using a standard OAuth2 invite link.
 - Slash commands:
     /quote       -> Instantly generate and post a quote + music + verified image.
-    /setchannel  -> Subscribe this channel to automatic quotes every 30 minutes.
+    /setchannel  -> Subscribe this channel to automatic quotes every 15 minutes.
     /stop        -> Unsubscribe this server from automatic quotes.
     /status      -> Check auto-post status for this server.
-- Background loop sends one fresh quote every 30 minutes to all subscribed servers.
+- Background loop sends one fresh quote every 15 minutes to all subscribed servers.
 
 Note: Unlike GitHub Actions webhooks, a public Discord bot needs to stay connected
 to Discord 24/7 (run it on Railway, Fly.io, Render, a VPS, or your PC).
@@ -137,7 +137,7 @@ async def quote_command(interaction: discord.Interaction) -> None:
 
 @bot.tree.command(
     name="setchannel",
-    description="Set this channel to receive automatic quotes every 30 minutes",
+    description="Set this channel to receive automatic quotes every 15 minutes",
 )
 @app_commands.checks.has_permissions(manage_guild=True)
 async def setchannel_command(interaction: discord.Interaction) -> None:
@@ -151,7 +151,7 @@ async def setchannel_command(interaction: discord.Interaction) -> None:
     channels[str(interaction.guild_id)] = interaction.channel_id
     save_channels(channels)
     await interaction.response.send_message(
-        f"Subscribed <#{interaction.channel_id}> to automatic quotes every 30 minutes!"
+        f"Subscribed <#{interaction.channel_id}> to automatic quotes every 15 minutes!"
     )
 
 
@@ -183,7 +183,7 @@ async def status_command(interaction: discord.Interaction) -> None:
     total = len(load_posted(POSTED_PATH))
     if channel_id:
         await interaction.response.send_message(
-            f"Auto-posting every **30 minutes** to <#{channel_id}>. "
+            f"Auto-posting every **15 minutes** to <#{channel_id}>. "
             f"Total quotes posted: **{total}**.",
             ephemeral=True,
         )
@@ -208,7 +208,7 @@ async def admin_command_error(
         await interaction.response.send_message(f"Error: {error}", ephemeral=True)
 
 
-@tasks.loop(minutes=30)
+@tasks.loop(minutes=15)
 async def auto_post_loop() -> None:
     channels = load_channels()
     if not channels:
