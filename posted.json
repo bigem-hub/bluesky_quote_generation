@@ -18,5 +18,18 @@
     "source": "gemini",
     "image_source": "cloudflare",
     "timestamp": "2026-12-19T17:28:32.803953+00:00"
+  },
+  {
+    "quote": "i keep updating my mental list of people who truly get me, and it’s shorter than my grocery list",
+    "theme": "3am thought",
+    "source": "groq",
+    "music": "22 — Taylor Swift",
+    "music_source": "groq",
+    "image_source": null,
+    "image_overlay": false,
+    "posted_to": [
+      "bluesky"
+    ],
+    "timestamp": "2026-12-19T18:00:13.190786+00:00"
   }
 ]

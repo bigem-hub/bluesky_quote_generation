@@ -1,4 +1,4 @@
-name: Hourly Bluesky Quote Bot
+name: Bluesky Quote Bot
 
 on:
   schedule:
@@ -15,9 +15,14 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: bluesky-quote-bot
+  cancel-in-progress: false
+
 jobs:
   post-quote:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -65,5 +70,6 @@ jobs:
             echo "No changes to posted.json; skipping commit."
           else
             git commit -m "Update posted.json [skip ci]"
+            git pull --rebase origin main
             git push
           fi

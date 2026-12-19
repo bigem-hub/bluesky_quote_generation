@@ -101,7 +101,8 @@ class QuotesBot(discord.Client):
         self.tree = app_commands.CommandTree(self)
 
     async def setup_hook(self) -> None:
-        await self.tree.sync()
+        synced = await self.tree.sync()
+        print(f"Synced {len(synced)} slash command(s): {', '.join(c.name for c in synced)}")
         if not auto_post_loop.is_running():
             auto_post_loop.start()
 
