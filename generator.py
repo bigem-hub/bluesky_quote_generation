@@ -327,68 +327,6 @@ def _available_providers() -> list[tuple[str, Callable[[str], str]]]:
     return providers
 
 
-FALLBACK_SONGS = [
-    ("Space Song", "Beach House"),
-    ("After Dark", "Mr.Kitty"),
-    ("Chamber of Reflection", "Mac DeMarco"),
-    ("Apocalypse", "Cigarettes After Sex"),
-    ("No Surprises", "Radiohead"),
-    ("505", "Arctic Monkeys"),
-    ("Sweater Weather", "The Neighbourhood"),
-    ("Resonance", "HOME"),
-    ("My Kind of Woman", "Mac DeMarco"),
-    ("Sunsetz", "Cigarettes After Sex"),
-    ("Dark Beach", "Pastel Ghost"),
-    ("Feel Good Inc.", "Gorillaz"),
-    ("Creep", "Radiohead"),
-    ("Freaks", "Surf Curse"),
-    ("Jealous", "Eyedress"),
-    ("YKWIM?", "Yot Club"),
-    ("Lovers Rock", "TV Girl"),
-    ("Not Allowed", "TV Girl"),
-    ("Cigarettes out the Window", "TV Girl"),
-    ("K.", "Cigarettes After Sex"),
-]
-
-_MUSIC_SYSTEM_INSTRUCTION = """You recommend one real, well-known song that fits the mood of a short darkly funny / moody quote.
-Hard rules:
-- Output ONLY a single line in the exact format: Title — Artist
-- Pick a real song that actually exists (indie, alt, lo-fi, dream pop, post-punk, bedroom pop, dry sad-banger vibe).
-- No quotes around the title, no links, no extra words, no explanation.
-"""
-
-
-def _parse_music_line(raw: str) -> tuple[str, str] | None:
-    line = raw.strip().splitlines()[0].strip() if raw.strip() else ""
-    for sep in (" — ", " – ", " - ", " by "):
-        if sep in line:
-            parts = line.split(sep, 1)
-            title = parts[0].strip().strip('"\'♪ ')
-            artist = parts[1].strip().strip('"\' ')
-            if 1 <= len(title) <= 60 and 1 <= len(artist) <= 50:
-                return title, artist
-    return None
-
-
-def generate_music_pick(quote: str, genre: str) -> tuple[str, str, str]:
-    """Return (song_title, artist, source) matching the quote's mood."""
-    prompt = (
-        f'Pick one real song that matches the mood of this {genre} quote:\n"{quote}"\n'
-        "Reply strictly as: Title — Artist"
-    )
-    for provider_name, call_fn in _available_providers():
-        try:
-            raw_text = call_fn(prompt, system_instruction=_MUSIC_SYSTEM_INSTRUCTION, max_tokens=40)
-            parsed = _parse_music_line(raw_text)
-            if parsed:
-                return parsed[0], parsed[1], provider_name
-        except Exception as exc:
-            print(f"Music pick via {provider_name} failed: {exc}")
-
-    title, artist = random.choice(FALLBACK_SONGS)
-    return title, artist, "fallback"
-
-
 def pick_fallback_quote(fallback_path: Path, past_quotes: list[str]) -> str:
     """Pick a random unused quote from fallback.json."""
     if not fallback_path.exists():
