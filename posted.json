@@ -11,5 +11,12 @@
     "source": "groq",
     "image_source": null,
     "timestamp": "2026-12-19T17:19:11.287197+00:00"
+  },
+  {
+    "quote": "my favorite part of the day is when I lie awake at night remembering things I said in 2014",
+    "theme": "deadpan observation",
+    "source": "gemini",
+    "image_source": "cloudflare",
+    "timestamp": "2026-12-19T17:28:32.803953+00:00"
   }
 ]
