@@ -86,5 +86,16 @@
       "bluesky"
     ],
     "timestamp": "2026-12-19T19:09:22.351871+00:00"
+  },
+  {
+    "quote": "my favorite hobby is standing in front of the open fridge waiting for it to negotiate with me",
+    "theme": "deadpan observation",
+    "source": "gemini",
+    "image_source": "cloudflare",
+    "image_overlay": true,
+    "posted_to": [
+      "bluesky"
+    ],
+    "timestamp": "2026-12-19T19:10:47.449138+00:00"
   }
 ]
