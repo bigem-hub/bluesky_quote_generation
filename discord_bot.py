@@ -261,6 +261,8 @@ async def before_auto_post() -> None:
 
 
 BLUESKY_INTERVAL_SECONDS = 10 * 60
+# Start GitHub Actions ~45s early so generation finishes before the 10-minute mark.
+BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 45
 
 
 def _seconds_since_last_post(repo: str) -> float | None:
@@ -320,15 +322,17 @@ def _trigger_github_bluesky_workflow() -> str:
         if run_elapsed is not None and run_elapsed < 120:
             return f"SKIP (active/recent run {int(run_elapsed)}s ago)"
 
-        # 2. Match the exact timestamp used by docs/index.html (last post + 10 minutes).
+        # 2. Match docs/index.html (last post + 10 min), starting ~45s early so the
+        #    quote + image are ready and post right when the timer hits 00:00.
         post_elapsed = _seconds_since_last_post(repo)
+        trigger_at = BLUESKY_INTERVAL_SECONDS - BLUESKY_PRE_TRIGGER_LEAD_SECONDS
         if post_elapsed is not None:
-            if post_elapsed < BLUESKY_INTERVAL_SECONDS:
-                remaining = int(BLUESKY_INTERVAL_SECONDS - post_elapsed)
-                return f"SKIP (last post {int(post_elapsed)}s ago, next in {remaining}s)"
-        elif run_elapsed is not None and run_elapsed < BLUESKY_INTERVAL_SECONDS:
-            remaining = int(BLUESKY_INTERVAL_SECONDS - run_elapsed)
-            return f"SKIP (last run {int(run_elapsed)}s ago, next in {remaining}s)"
+            if post_elapsed < trigger_at:
+                remaining = int(trigger_at - post_elapsed)
+                return f"SKIP (last post {int(post_elapsed)}s ago, pre-trigger in {remaining}s)"
+        elif run_elapsed is not None and run_elapsed < trigger_at:
+            remaining = int(trigger_at - run_elapsed)
+            return f"SKIP (last run {int(run_elapsed)}s ago, pre-trigger in {remaining}s)"
     except Exception as exc:
         print(f"Could not check last post/run time ({exc}); skipping to avoid double-post.")
         return "SKIP (check failed)"

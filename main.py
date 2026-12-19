@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -49,6 +50,28 @@ def save_posted(path: Path, history: list[dict | str]) -> None:
     )
 
 
+POST_INTERVAL_SECONDS = 10 * 60
+MAX_WAIT_SECONDS = 90
+
+
+def _wait_until_exact_slot(history: list[dict | str]) -> None:
+    """When triggered early, wait the remaining few seconds to post exactly at +10 min."""
+    if not history:
+        return
+    last = history[-1]
+    if not isinstance(last, dict) or not last.get("timestamp"):
+        return
+    try:
+        last_dt = datetime.fromisoformat(str(last["timestamp"]).replace("Z", "+00:00"))
+    except ValueError:
+        return
+    target_ts = last_dt.timestamp() + POST_INTERVAL_SECONDS
+    wait_seconds = target_ts - datetime.now(timezone.utc).timestamp()
+    if 0 < wait_seconds <= MAX_WAIT_SECONDS:
+        print(f"Prepared early! Waiting {wait_seconds:.1f}s to post right at the 10-minute mark...")
+        time.sleep(wait_seconds)
+
+
 def main() -> int:
     dry_run = is_dry_run()
     history = load_posted(POSTED_PATH)
@@ -71,6 +94,8 @@ def main() -> int:
             print(f"DRY_RUN=true -> Saved preview image to {PREVIEW_IMAGE_PATH.name}.")
         print("DRY_RUN=true -> Skipping posting and not saving to posted.json.")
         return 0
+
+    _wait_until_exact_slot(history)
 
     posters = [
         ("bluesky", BlueskyPoster(max_retries=3)),
