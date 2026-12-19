@@ -19,7 +19,9 @@ import asyncio
 import io
 import json
 import os
+import threading
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import discord
@@ -256,12 +258,37 @@ async def before_auto_post() -> None:
     await bot.wait_until_ready()
 
 
+class _HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format: str, *args: object) -> None:
+        # Suppress noisy health-check access logs.
+        return
+
+
+def _start_health_server_if_needed() -> None:
+    """Bind a tiny HTTP server when PORT is set (lets Render Free Web Service stay healthy)."""
+    port_raw = os.environ.get("PORT", "").strip()
+    if not port_raw:
+        return
+    port = int(port_raw)
+    server = HTTPServer(("0.0.0.0", port), _HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    print(f"Health-check server listening on port {port}.")
+
+
 def main() -> None:
     token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
     if not token:
         raise EnvironmentError(
             "Missing DISCORD_BOT_TOKEN. Set it in .env or your hosting environment."
         )
+    _start_health_server_if_needed()
     bot.run(token)
 
 
