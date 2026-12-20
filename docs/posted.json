@@ -1008,5 +1008,17 @@
       "bluesky"
     ],
     "timestamp": "2026-12-20T02:55:18.249300+00:00"
+  },
+  {
+    "quote": "some people bring sunshine into a room, and the rest of us just brought a folding chair to watch the ceiling leak.",
+    "theme": "people",
+    "last_theme": "people",
+    "source": "gemini",
+    "image_source": null,
+    "image_overlay": false,
+    "posted_to": [
+      "bluesky"
+    ],
+    "timestamp": "2026-12-20T03:05:18.881163+00:00"
   }
 ]
