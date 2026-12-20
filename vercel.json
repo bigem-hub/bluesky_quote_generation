@@ -1,3 +1,9 @@
 {
-  "outputDirectory": "docs"
+  "outputDirectory": "docs",
+  "git": {
+    "deploymentEnabled": {
+      "main": true
+    }
+  },
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- docs/index.html api/ vercel.json"
 }

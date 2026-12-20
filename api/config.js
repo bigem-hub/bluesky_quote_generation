@@ -76,8 +76,8 @@ module.exports = async (req, res) => {
   const jsonStr = JSON.stringify(config, null, 2) + "\n";
 
   try {
-    await commitFile("bot_config.json", jsonStr, "Update bot_config.json from Prompt Studio", token);
-    await commitFile("docs/bot_config.json", jsonStr, "Sync docs/bot_config.json from Prompt Studio", token);
+    await commitFile("bot_config.json", jsonStr, "Update bot_config.json from Prompt Studio [skip ci] [vercel skip]", token);
+    await commitFile("docs/bot_config.json", jsonStr, "Sync docs/bot_config.json from Prompt Studio [skip ci] [vercel skip]", token);
     return res.status(200).json({ ok: true, config });
   } catch (err) {
     return res.status(502).json({ error: err.message || "Failed to save to GitHub." });

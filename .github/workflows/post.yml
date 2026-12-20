@@ -70,7 +70,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No changes to posted.json; skipping commit."
           else
-            git commit -m "Update posted.json"
+            git commit -m "Update posted.json [skip ci] [vercel skip]"
             git pull --rebase origin main
             git push
           fi
