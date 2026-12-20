@@ -725,6 +725,106 @@
       background: rgba(255, 255, 255, 0.08);
     }
 
+    /* Timer quick action */
+    .timer-actions {
+      margin-top: 20px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .post-now-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text);
+      font-family: "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .post-now-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .post-now-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .copy-btn.copied {
+      color: var(--live);
+      border-color: rgba(110, 231, 183, 0.4);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .history-item {
+      padding: 12px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-quote {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .history-tags {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     /* Footer */
     .footer {
       display: flex;
@@ -816,12 +916,20 @@
           <span class="meta-value" id="lastAgo">—</span>
         </div>
       </div>
+
+      <div class="timer-actions">
+        <span class="studio-status" id="postNowStatus">Auto-uploads every 10 min</span>
+        <button type="button" class="post-now-btn" id="postNowBtn">Post Now</button>
+      </div>
     </section>
 
     <section class="quote-card" aria-label="Latest published quote">
       <div class="quote-header">
         <span>Latest post</span>
-        <span id="latestSource">bluesky</span>
+        <div class="header-right">
+          <span id="latestSource">bluesky</span>
+          <button type="button" class="copy-btn" id="copyLatestBtn">Copy</button>
+        </div>
       </div>
       <p class="quote-text" id="latestQuote">Loading latest quote…</p>
       <div class="quote-footer">
@@ -907,6 +1015,25 @@
 
       <div class="discover-list" id="discoverList">
         <span class="studio-status" id="discoverStatus">Tap Find to browse active accounts to follow safely.</span>
+      </div>
+    </section>
+
+    <section class="studio-card" aria-label="Recent published posts">
+      <div class="studio-header">
+        <span>Recent Posts</span>
+        <span id="historyCountLabel">0 shown</span>
+      </div>
+
+      <input
+        type="text"
+        id="historySearch"
+        class="studio-input"
+        placeholder="Filter recent posts by word or theme…"
+        aria-label="Filter recent posts"
+      />
+
+      <div class="history-list" id="historyList">
+        <span class="studio-status">Loading recent posts…</span>
       </div>
     </section>
 
@@ -1006,9 +1133,13 @@
       }
     }
 
-    function applyLatestAndCount(total, latest) {
+    let latestRawQuote = "";
+    let recentPostsCache = [];
+
+    function applyLatestAndCount(total, latest, recent = null) {
       totalPostedEl.textContent = String(total ?? 0);
       if (latest && latest.quote) {
+        latestRawQuote = String(latest.quote);
         latestQuoteEl.textContent = `“${latest.quote}”`;
         latestGenreEl.textContent = (latest.theme || "quote").split("(")[0].trim();
         latestSourceEl.textContent = latest.source ? `via ${latest.source}` : "bluesky";
@@ -1017,14 +1148,20 @@
           if (!Number.isNaN(parsed)) lastPostTimestamp = parsed;
         }
       } else {
+        latestRawQuote = "";
         latestQuoteEl.textContent = "Waiting for the first scheduled upload.";
         latestGenreEl.textContent = "—";
+      }
+      if (Array.isArray(recent)) {
+        recentPostsCache = recent;
+        renderHistory();
       }
     }
 
     function applyPostedData(data) {
       const latest = data.length ? data[data.length - 1] : null;
-      applyLatestAndCount(data.length, latest);
+      const recent = data.slice(-15).reverse();
+      applyLatestAndCount(data.length, latest, recent);
     }
 
     async function loadPosted() {
@@ -1033,7 +1170,7 @@
         const apiRes = await fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" });
         if (apiRes.ok) {
           const payload = await apiRes.json();
-          applyLatestAndCount(payload.total, payload.latest);
+          applyLatestAndCount(payload.total, payload.latest, payload.recent || (payload.latest ? [payload.latest] : []));
           if (payload.config && typeof applyConfigToUI === "function") {
             applyConfigToUI(payload.config);
           }
@@ -1502,6 +1639,118 @@
     document.querySelectorAll(".discover-chip").forEach((chip) => {
       chip.addEventListener("click", () => runDiscover(chip.dataset.q));
     });
+
+    // --- Post Now, Copy, and Recent Posts Feed ---
+    const postNowBtn = document.getElementById("postNowBtn");
+    const postNowStatusEl = document.getElementById("postNowStatus");
+    const copyLatestBtn = document.getElementById("copyLatestBtn");
+    const historySearchEl = document.getElementById("historySearch");
+    const historyListEl = document.getElementById("historyList");
+    const historyCountLabelEl = document.getElementById("historyCountLabel");
+
+    async function copyTextWithFeedback(text, btn) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = "Copied";
+        btn.classList.add("copied");
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove("copied");
+        }, 1400);
+      } catch (_) {
+        btn.textContent = "Failed";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+      }
+    }
+
+    copyLatestBtn.addEventListener("click", () => copyTextWithFeedback(latestRawQuote, copyLatestBtn));
+
+    postNowBtn.addEventListener("click", async () => {
+      postNowBtn.disabled = true;
+      postNowStatusEl.textContent = "Triggering Bluesky post…";
+      postNowStatusEl.className = "studio-status";
+      try {
+        const res = await fetch("/api/trigger", { method: "POST" });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          showAuth("Session expired. Enter your 6-digit code.");
+          return;
+        }
+        if (!res.ok) {
+          postNowStatusEl.textContent = data.error || "Trigger failed";
+          postNowStatusEl.className = "studio-status err";
+          return;
+        }
+        postNowStatusEl.textContent = data.message || "Triggered! Posting soon…";
+        postNowStatusEl.className = "studio-status ok";
+        setTimeout(() => loadPosted(), 35000);
+      } catch (err) {
+        postNowStatusEl.textContent = err.message || "Trigger failed";
+        postNowStatusEl.className = "studio-status err";
+      } finally {
+        setTimeout(() => { postNowBtn.disabled = false; }, 10000);
+      }
+    });
+
+    function renderHistory() {
+      const q = (historySearchEl.value || "").trim().toLowerCase();
+      const filtered = recentPostsCache.filter((item) => {
+        if (!item || !item.quote) return false;
+        if (!q) return true;
+        return (
+          String(item.quote).toLowerCase().includes(q) ||
+          String(item.theme || "").toLowerCase().includes(q) ||
+          String(item.source || "").toLowerCase().includes(q)
+        );
+      });
+
+      historyCountLabelEl.textContent = `${filtered.length} shown`;
+      historyListEl.innerHTML = "";
+      if (!filtered.length) {
+        const empty = document.createElement("span");
+        empty.className = "studio-status";
+        empty.textContent = recentPostsCache.length ? "No posts match your filter." : "No recent posts yet.";
+        historyListEl.appendChild(empty);
+        return;
+      }
+
+      const nowMs = Date.now();
+      filtered.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "history-item";
+
+        const quoteEl = document.createElement("div");
+        quoteEl.className = "history-quote";
+        quoteEl.textContent = item.quote;
+
+        const meta = document.createElement("div");
+        meta.className = "history-meta";
+
+        const tags = document.createElement("span");
+        tags.className = "history-tags";
+        const themeShort = String(item.theme || "quote").split("(")[0].trim();
+        const mediaTag = item.image_source ? "img" : "text";
+        const parsedTs = item.timestamp ? Date.parse(item.timestamp) : NaN;
+        const when = Number.isNaN(parsedTs) ? "" : ` · ${formatRelative(parsedTs, nowMs)}`;
+        tags.textContent = `${themeShort} · ${mediaTag}${when}`;
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "copy-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", () => copyTextWithFeedback(String(item.quote), copyBtn));
+
+        meta.appendChild(tags);
+        meta.appendChild(copyBtn);
+        card.appendChild(quoteEl);
+        card.appendChild(meta);
+        historyListEl.appendChild(card);
+      });
+    }
+
+    historySearchEl.addEventListener("input", renderHistory);
 
     checkSession();
   </script>

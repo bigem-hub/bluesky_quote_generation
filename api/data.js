@@ -22,7 +22,7 @@ async function fetchFromSupabase(sb) {
 
   let [latestRes, countRes, cfgRes] = await Promise.all([
     fetch(
-      `${sb.url}/rest/v1/posts?select=quote,theme,last_theme,source,image_source,image_overlay,posted_to,timestamp&order=timestamp.desc&limit=1`,
+      `${sb.url}/rest/v1/posts?select=quote,theme,last_theme,source,image_source,image_overlay,posted_to,timestamp&order=timestamp.desc&limit=15`,
       { headers }
     ),
     fetch(`${sb.url}/rest/v1/posts?select=id`, {
@@ -46,9 +46,10 @@ async function fetchFromSupabase(sb) {
   }
 
   const latestRows = await latestRes.json();
-  const latest = Array.isArray(latestRows) && latestRows.length ? latestRows[0] : null;
+  const recent = Array.isArray(latestRows) ? latestRows : [];
+  const latest = recent.length ? recent[0] : null;
 
-  let total = latest ? 1 : 0;
+  let total = recent.length;
   const contentRange = countRes.headers.get("content-range") || "";
   const match = contentRange.match(/\/(\d+)$/);
   if (match) total = Number(match[1]);
@@ -61,7 +62,7 @@ async function fetchFromSupabase(sb) {
     }
   }
 
-  return { source: "supabase", total, latest, config };
+  return { source: "supabase", total, latest, recent, config };
 }
 
 async function fetchFromGitHub() {
@@ -71,14 +72,15 @@ async function fetchFromGitHub() {
     fetch(`https://raw.githubusercontent.com/${REPO}/main/bot_config.json?t=${t}`),
   ]);
 
-  const posts = postsRes.ok ? await postsRes.json() : [];
-  const total = Array.isArray(posts) ? posts.length : 0;
-  const latest = Array.isArray(posts) && posts.length ? posts[posts.length - 1] : null;
+  const list = Array.isArray(posts) ? posts : [];
+  const total = list.length;
+  const latest = total ? list[total - 1] : null;
+  const recent = list.slice(-15).reverse();
   const config = cfgRes.ok
     ? { include_image: true, ...(await cfgRes.json()) }
     : { mode: "random", selected_theme: "", custom_prompt: "", include_image: true, updated_at: "" };
 
-  return { source: "github", total, latest, config };
+  return { source: "github", total, latest, recent, config };
 }
 
 module.exports = async (req, res) => {
