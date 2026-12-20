@@ -1207,6 +1207,7 @@
       <div class="quote-footer">
         <span class="genre-tag" id="latestGenre">—</span>
         <div class="quote-actions">
+          <button type="button" class="copy-btn" id="listenLatestBtn" title="Read quote aloud">Listen</button>
           <button type="button" class="copy-btn" id="copyMdBtn" title="Copy as Markdown">MD</button>
           <button type="button" class="copy-btn" id="downloadCardBtn" title="Download shareable PNG card">PNG</button>
           <a class="copy-btn" id="bskyComposeLink" href="https://bsky.app/intent/compose" target="_blank" rel="noreferrer" style="text-decoration:none;">Post ↗</a>
@@ -1251,6 +1252,12 @@
         <button class="preset-chip" type="button" data-preset="IDE shortcut tip">IDE Shortcut</button>
         <button class="preset-chip" type="button" data-preset="famous quote">Famous Quote</button>
         <button class="preset-chip" type="button" id="surpriseBtn">Surprise me</button>
+        <button class="preset-chip" type="button" id="resetStudioBtn">Reset</button>
+      </div>
+
+      <div class="current-theme-bar" style="padding: 8px 11px;">
+        <span class="current-theme-label">System</span>
+        <span class="studio-status" id="systemHealthText">Checking…</span>
       </div>
 
       <label class="toggle-row" for="includeImageToggle">
@@ -1342,11 +1349,43 @@
       </div>
     </section>
 
+    <section class="studio-card" aria-label="Idea scratchpad">
+      <div class="studio-header">
+        <span>Idea Scratchpad</span>
+        <span id="scratchStatus">saved locally</span>
+      </div>
+      <textarea
+        id="scratchpadInput"
+        class="studio-textarea"
+        placeholder="Jot down raw quote ideas, themes, or prompts to try later…"
+      ></textarea>
+      <div class="studio-actions">
+        <button type="button" class="copy-btn" id="clearScratchBtn">Clear</button>
+        <button type="button" class="post-now-btn" id="useScratchPromptBtn">Use as Prompt</button>
+      </div>
+    </section>
+
+    <section class="studio-card" aria-label="Duplicate and length checker">
+      <div class="studio-header">
+        <span>Draft Checker</span>
+        <span id="draftCheckCount">0 / 140</span>
+      </div>
+      <input
+        type="text"
+        id="draftCheckInput"
+        class="studio-input"
+        placeholder="Paste or type a quote to check length &amp; duplicates…"
+        aria-label="Check quote for duplicates"
+      />
+      <span class="studio-status" id="draftCheckResult">Checks against your recent posts.</span>
+    </section>
+
     <section class="studio-card" aria-label="Recent published posts">
       <div class="studio-header">
         <span>Recent Posts</span>
         <div class="header-right">
           <span id="historyCountLabel">0 shown</span>
+          <button type="button" class="copy-btn" id="copyAllBtn">Copy All</button>
           <button type="button" class="copy-btn" id="exportJsonBtn">JSON</button>
           <button type="button" class="copy-btn" id="exportCsvBtn">CSV</button>
         </div>
@@ -1371,7 +1410,7 @@
     </section>
 
     <footer class="footer">
-      <span>Synced · Vercel &amp; Netlify</span>
+      <span id="localClockFooter">Synced · Vercel &amp; Netlify</span>
       <a href="https://github.com/bigem-hub/bluesky_quote_generation/actions" target="_blank" rel="noreferrer">View Actions ↗</a>
     </footer>
   </main>
@@ -2564,6 +2603,140 @@
     });
     backTopBtn.addEventListener("click", () => {
       window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    // --- 5 More Practical Features ---
+    const resetStudioBtn = document.getElementById("resetStudioBtn");
+    const systemHealthTextEl = document.getElementById("systemHealthText");
+    const draftCheckInput = document.getElementById("draftCheckInput");
+    const draftCheckCountEl = document.getElementById("draftCheckCount");
+    const draftCheckResultEl = document.getElementById("draftCheckResult");
+    const copyAllBtn = document.getElementById("copyAllBtn");
+    const localClockFooterEl = document.getElementById("localClockFooter");
+
+    // 1. Reset Prompt Studio back to Random 4h shuffle
+    resetStudioBtn.addEventListener("click", () => {
+      customPromptEl.value = "";
+      includeImageToggle.checked = true;
+      updateImageSub();
+      updatePromptCounter();
+      applyModeUI("random");
+      setStudioStatus("Reset to 4h random shuffle · tap Save", "ok");
+    });
+
+    // 2. Live System Health badge
+    const _baseLoadPostedForHealth = loadPosted;
+    loadPosted = async function () {
+      const start = Date.now();
+      await _baseLoadPostedForHealth();
+      const ms = Date.now() - start;
+      const sinceMin = lastPostTimestamp ? Math.floor((Date.now() - lastPostTimestamp) / 60000) : null;
+      const state = sinceMin === null ? "syncing" : sinceMin <= 15 ? "healthy" : "delayed";
+      systemHealthTextEl.textContent = `${state} · ${ms}ms · ${recentPostsCache.length} loaded`;
+      systemHealthTextEl.className = "studio-status " + (state === "healthy" ? "ok" : state === "delayed" ? "err" : "");
+    };
+
+    // 3. Duplicate / Length Checker
+    function checkDraft() {
+      const text = (draftCheckInput.value || "").trim();
+      draftCheckCountEl.textContent = `${text.length} / 140`;
+      if (!text) {
+        draftCheckResultEl.textContent = "Checks against your recent posts.";
+        draftCheckResultEl.className = "studio-status";
+        return;
+      }
+      if (text.length >= 140) {
+        draftCheckResultEl.textContent = `Too long by ${text.length - 139} char(s) (must be under 140).`;
+        draftCheckResultEl.className = "studio-status err";
+        return;
+      }
+      const norm = (s) => s.toLowerCase().replace(/[^a-z0-9\s]/g, "").trim();
+      const draftWords = new Set(norm(text).split(/\s+/).filter(Boolean));
+      let bestOverlap = 0;
+      let matchQuote = "";
+      for (const item of recentPostsCache) {
+        if (!item || !item.quote) continue;
+        const pastWords = new Set(norm(item.quote).split(/\s+/).filter(Boolean));
+        if (!pastWords.size || !draftWords.size) continue;
+        let shared = 0;
+        draftWords.forEach((w) => { if (pastWords.has(w)) shared++; });
+        const ratio = shared / new Set([...draftWords, ...pastWords]).size;
+        if (ratio > bestOverlap) {
+          bestOverlap = ratio;
+          matchQuote = item.quote;
+        }
+      }
+      if (bestOverlap >= 0.65) {
+        draftCheckResultEl.textContent = `Too similar (${Math.round(bestOverlap * 100)}%) to: “${matchQuote.slice(0, 50)}…”`;
+        draftCheckResultEl.className = "studio-status err";
+      } else {
+        draftCheckResultEl.textContent = `Looks fresh! (${Math.round(bestOverlap * 100)}% max overlap)`;
+        draftCheckResultEl.className = "studio-status ok";
+      }
+    }
+    draftCheckInput.addEventListener("input", checkDraft);
+
+    // 4. Copy All filtered Recent Posts
+    copyAllBtn.addEventListener("click", () => {
+      const q = (historySearchEl.value || "").trim().toLowerCase();
+      const list = recentPostsCache.filter((item) =>
+        item && item.quote && (!q || String(item.quote).toLowerCase().includes(q) || String(item.theme || "").toLowerCase().includes(q))
+      );
+      if (!list.length) return;
+      const text = list.map((p) => `- ${p.quote}`).join("\n");
+      copyTextWithFeedback(text, copyAllBtn);
+    });
+
+    // 5. Live local clock in footer
+    function updateFooterClock() {
+      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      localClockFooterEl.textContent = `${nowStr} · Vercel & Netlify`;
+    }
+    updateFooterClock();
+    setInterval(updateFooterClock, 1000);
+
+    // 6. Text-to-Speech (Listen) button on Latest Post
+    const listenLatestBtn = document.getElementById("listenLatestBtn");
+    listenLatestBtn.addEventListener("click", () => {
+      if (!latestRawQuote || !("speechSynthesis" in window)) return;
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        listenLatestBtn.textContent = "Listen";
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(latestRawQuote);
+      utter.rate = 0.95;
+      utter.onend = () => { listenLatestBtn.textContent = "Listen"; };
+      utter.onerror = () => { listenLatestBtn.textContent = "Listen"; };
+      listenLatestBtn.textContent = "Stop";
+      window.speechSynthesis.speak(utter);
+    });
+
+    // 7. Idea Scratchpad (persisted in localStorage) + Use as Prompt
+    const SCRATCH_KEY = "hollow_wisdom_scratchpad";
+    const scratchpadInput = document.getElementById("scratchpadInput");
+    const scratchStatusEl = document.getElementById("scratchStatus");
+    const clearScratchBtn = document.getElementById("clearScratchBtn");
+    const useScratchPromptBtn = document.getElementById("useScratchPromptBtn");
+
+    scratchpadInput.value = localStorage.getItem(SCRATCH_KEY) || "";
+    scratchpadInput.addEventListener("input", () => {
+      localStorage.setItem(SCRATCH_KEY, scratchpadInput.value);
+      scratchStatusEl.textContent = `saved · ${scratchpadInput.value.length} chars`;
+    });
+    clearScratchBtn.addEventListener("click", () => {
+      scratchpadInput.value = "";
+      localStorage.removeItem(SCRATCH_KEY);
+      scratchStatusEl.textContent = "cleared";
+    });
+    useScratchPromptBtn.addEventListener("click", () => {
+      const text = scratchpadInput.value.trim();
+      if (!text) return;
+      customPromptEl.value = text.slice(0, 800);
+      applyModeUI("prompt");
+      updatePromptCounter();
+      setStudioStatus("Loaded from scratchpad · tap Save", "ok");
+      customPromptEl.scrollIntoView({ behavior: "smooth", block: "center" });
     });
 
     checkSession();
