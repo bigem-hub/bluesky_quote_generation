@@ -37,18 +37,25 @@ _FONT_CANDIDATES = [
 
 
 def build_image_prompt(quote: str, genre: str, *, for_overlay: bool = False) -> str:
-    """Create a moody, text-free visual prompt matching the quote and genre."""
+    """Create a text-free visual prompt matching the post's genre and mood."""
     composition_note = (
         "Leave a calm, slightly darker, uncluttered area near the center for readability. "
         if for_overlay
         else "Clean, striking editorial composition. "
     )
+    if genre in ("news", "tech news", "AI fact or tip", "IDE shortcut tip", "software and app shortcut tip"):
+        style_note = (
+            "Sleek minimalist editorial tech aesthetic, modern studio lighting, cool dark tones, subtle geometric accents. "
+        )
+    else:
+        style_note = (
+            "Dry humor, slightly melancholic, cool muted color palette, subtle film grain, atmospheric lighting. "
+        )
     return (
-        f"Minimalist, moody, cinematic illustration representing the mood of this {genre}: "
+        f"Minimalist, cinematic illustration representing the topic of this {genre}: "
         f'"{quote}". '
         f"{composition_note}"
-        "Dry humor, slightly melancholic, cool muted color palette, "
-        "subtle film grain, atmospheric lighting. "
+        f"{style_note}"
         "Strictly NO text, NO words, NO letters, NO captions, NO watermarks."
     )
 

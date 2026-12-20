@@ -9,6 +9,7 @@ import random
 import re
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -45,7 +46,45 @@ THEMES = [
     "money and survival",
     "fake friends and real ones",
     "famous quote",
+    "news",
+    "tech news",
+    "AI fact or tip",
+    "IDE shortcut tip",
+    "software and app shortcut tip",
 ]
+
+NEWS_RSS_FEEDS = [
+    "https://feeds.bbci.co.uk/news/world/rss.xml",
+    "https://feeds.npr.org/1001/rss.xml",
+]
+
+TECH_NEWS_RSS_FEEDS = [
+    "https://www.theverge.com/rss/index.xml",
+    "https://techcrunch.com/feed/",
+    "https://hnrss.org/frontpage",
+]
+
+TECH_SHORTCUT_FALLBACKS = {
+    "AI fact or tip": [
+        "Give AI a role, clear constraints, and one example. That single pattern fixes most weak prompts.",
+        "Ask AI to critique its own answer before finalizing it. Second-pass reasoning catches obvious flaws.",
+        "Break big AI tasks into two prompts: first ask for a plan, then ask it to execute each step.",
+    ],
+    "IDE shortcut tip": [
+        "VS Code tip: Press Ctrl+Shift+P (Cmd+Shift+P on Mac) to open the Command Palette for any action.",
+        "VS Code tip: Press Ctrl+D (Cmd+D on Mac) repeatedly to select and edit every matching word at once.",
+        "VS Code tip: Press Ctrl+P (Cmd+P on Mac) to jump to any file instantly without touching the mouse.",
+        "IntelliJ tip: Press Shift twice to search files, classes, symbols, and IDE actions from one box.",
+        "VS Code tip: Hold Alt (Option on Mac) and click to drop multiple cursors and edit lines in parallel.",
+    ],
+    "software and app shortcut tip": [
+        "Chrome tip: Press Ctrl+Shift+T (Cmd+Shift+T on Mac) to instantly reopen the tab you just closed.",
+        "Windows tip: Press Win+V to open clipboard history and paste items you copied earlier.",
+        "Discord tip: Press Ctrl+K (Cmd+K on Mac) to jump straight to any server, channel, or DM.",
+        "Figma tip: Press Shift+A to wrap selected layers in Auto Layout and skip manual spacing forever.",
+        "Chrome tip: Press Ctrl+L (Cmd+L on Mac) to highlight the address bar and start typing right away.",
+    ],
+}
 
 FAMOUS_QUOTES = [
     "We suffer more often in imagination than in reality. — Seneca",
@@ -60,22 +99,23 @@ FAMOUS_QUOTES = [
     "You have power over your mind—not outside events. Realize this, and you will find strength. — Marcus Aurelius",
 ]
 
-SYSTEM_INSTRUCTION = """You write short, punchy, memorable quotes for Bluesky (Instagram/X aesthetic).
+SYSTEM_INSTRUCTION = """You write short, punchy, memorable posts for Bluesky (Instagram/X aesthetic).
 
 Persona:
-- Cool, understated, a little sad, darkly funny, emotionally honest, or quietly touching—like the kind of post people save, repost, and reply to late at night.
+- For emotional/life themes: cool, understated, a little sad, darkly funny, emotionally honest, or quietly touching—like posts people save, repost, and reply to late at night.
+- For "famous quote": output a real, accurately attributed short quote (Quote — Author). Never invent fake attributions.
+- For "news" and "tech news": summarize one of the provided real headlines sharply and accurately in plain English. Never invent news.
+- For "AI fact or tip", "IDE shortcut tip", and "software and app shortcut tip": share one crisp, accurate, genuinely useful fact or keyboard shortcut tip people will bookmark.
 - Never preachy, never cringe, never generic motivational-poster fluff.
-- For normal themes: write 100% original quotes only.
-- For the "famous quote" theme ONLY: output a real, accurately attributed short quote from a famous author, philosopher, poet, or artist (format: Quote — Author). Never invent fake attributions.
 
 Hard rules:
-- Output ONLY the quote text itself (no surrounding quotes, no labels, no preamble, no explanation).
-- Strictly under 140 characters (aim for 40 to 125 characters).
+- Output ONLY the post text itself (no surrounding quotes, no labels, no preamble, no explanation).
+- Strictly under 140 characters (aim for 45 to 128 characters).
 - One or two sentences only (never three or more).
 - Clearly about the chosen theme.
 - No hashtags.
 - No URLs or links.
-- At most 1 emoji (0 emojis is often stronger).
+- At most 1 emoji (0 emojis is often cleaner).
 """
 
 _URL_PATTERN = re.compile(
@@ -231,7 +271,43 @@ def _clean_model_output(raw: str) -> str:
     return text
 
 
-def _build_prompt(theme: str, recent_quotes: list[str], feedback: str | None = None) -> str:
+def _fetch_rss_headlines(feed_urls: list[str], limit: int = 6) -> list[str]:
+    """Fetch a few real, current headline titles from RSS/Atom feeds."""
+    headlines: list[str] = []
+    for url in feed_urls:
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "hollow-wisdom-bot/1.0"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                raw = resp.read()
+            root = ET.fromstring(raw)
+            for title_el in root.findall(".//item/title"):
+                if title_el.text:
+                    clean = " ".join(title_el.text.split()).strip()
+                    if clean and clean not in headlines:
+                        headlines.append(clean)
+            ns = {"atom": "http://www.w3.org/2005/Atom"}
+            for title_el in root.findall(".//atom:entry/atom:title", ns):
+                if title_el.text:
+                    clean = " ".join(title_el.text.split()).strip()
+                    if clean and clean not in headlines:
+                        headlines.append(clean)
+            if len(headlines) >= limit:
+                break
+        except Exception as exc:
+            print(f"RSS fetch skipped ({url}): {exc}")
+    return headlines[:limit]
+
+
+def _build_prompt(
+    theme: str,
+    recent_quotes: list[str],
+    feedback: str | None = None,
+    headlines: list[str] | None = None,
+) -> str:
     if theme == "famous quote":
         parts = [
             "Chosen theme: \"famous quote\".\n"
@@ -241,6 +317,36 @@ def _build_prompt(theme: str, recent_quotes: list[str], feedback: str | None = N
             "Format strictly as: Quote text — Author Name. "
             "Must be strictly under 140 characters, 1 or 2 sentences, no hashtags, no links, no emojis. "
             "Do NOT invent or misattribute a quote."
+        ]
+    elif theme in ("news", "tech news"):
+        label = "world news" if theme == "news" else "tech news"
+        headline_block = "\n".join(f"- {h}" for h in (headlines or []))
+        parts = [
+            f'Chosen theme: "{theme}".\n'
+            f"Pick ONE of these real current {label} headlines and turn it into a sharp, accurate, "
+            "conversational post (1 or 2 sentences, strictly under 140 characters, no hashtags, no links, max 1 emoji). "
+            "Stick strictly to facts in the headline — do NOT invent details.\n\n"
+            f"Headlines:\n{headline_block}"
+        ]
+    elif theme == "AI fact or tip":
+        parts = [
+            'Chosen theme: "AI fact or tip".\n'
+            "Share one genuinely useful, accurate, practical AI fact or prompting tip that developers or everyday users "
+            "will want to bookmark. 1 or 2 sentences, strictly under 140 characters, no hashtags, no links, max 1 emoji."
+        ]
+    elif theme == "IDE shortcut tip":
+        parts = [
+            'Chosen theme: "IDE shortcut tip".\n'
+            "Share one real, accurate keyboard shortcut tip for a famous IDE (e.g., VS Code, IntelliJ IDEA, PyCharm, "
+            "Cursor, Neovim, Xcode, or Android Studio). Include both Windows/Linux and Mac keys when helpful. "
+            "1 or 2 sentences, strictly under 140 characters, no hashtags, no links, max 1 emoji."
+        ]
+    elif theme == "software and app shortcut tip":
+        parts = [
+            'Chosen theme: "software and app shortcut tip".\n'
+            "Share one real, accurate keyboard shortcut tip for a popular app or OS (e.g., Chrome, Figma, Photoshop, "
+            "Slack, Discord, Notion, Excel, Windows, macOS, or Terminal). Include Windows/Mac keys when helpful. "
+            "1 or 2 sentences, strictly under 140 characters, no hashtags, no links, max 1 emoji."
         ]
     elif theme in ("sad", "personal", "touching", "unspoken reality"):
         parts = [
@@ -259,10 +365,10 @@ def _build_prompt(theme: str, recent_quotes: list[str], feedback: str | None = N
         ]
     if recent_quotes:
         formatted = "\n".join(f"- {q}" for q in recent_quotes)
-        parts.append("Do not repeat or resemble these previous quotes:\n" + formatted)
+        parts.append("Do not repeat or resemble these previous posts:\n" + formatted)
     if feedback:
         parts.append(
-            f'Your previous draft was rejected ({feedback}). Write a completely fresh quote about "{theme}" that fixes this.'
+            f'Your previous draft was rejected ({feedback}). Write a completely fresh post about "{theme}" that fixes this.'
         )
     return "\n\n".join(parts)
 
@@ -458,6 +564,18 @@ def generate_quote(
     recent_quotes = past_quotes[-HISTORY_LIMIT:]
     chosen_theme = pick_theme(history, theme)
 
+    headlines: list[str] = []
+    if chosen_theme == "news":
+        headlines = _fetch_rss_headlines(NEWS_RSS_FEEDS)
+        if not headlines:
+            print("No live news RSS headlines available; switching theme to 'AI fact or tip'.")
+            chosen_theme = "AI fact or tip"
+    elif chosen_theme == "tech news":
+        headlines = _fetch_rss_headlines(TECH_NEWS_RSS_FEEDS)
+        if not headlines:
+            print("No live tech news RSS headlines available; switching theme to 'IDE shortcut tip'.")
+            chosen_theme = "IDE shortcut tip"
+
     providers = _available_providers()
     if not providers:
         print("No text generation API keys configured; falling back to fallback.json.")
@@ -470,7 +588,9 @@ def generate_quote(
                 f"Generating quote via {provider_name} "
                 f"(attempt {attempt}/{max_attempts}, genre: {chosen_theme})..."
             )
-            prompt = _build_prompt(chosen_theme, recent_quotes, feedback=feedback)
+            prompt = _build_prompt(
+                chosen_theme, recent_quotes, feedback=feedback, headlines=headlines
+            )
             try:
                 raw_text = call_fn(prompt)
             except urllib.error.HTTPError as exc:
@@ -508,4 +628,11 @@ def generate_quote(
         ]
         if unused_famous:
             return random.choice(unused_famous), chosen_theme, "fallback-famous"
+    if chosen_theme in TECH_SHORTCUT_FALLBACKS:
+        unused_tips = [
+            q for q in TECH_SHORTCUT_FALLBACKS[chosen_theme]
+            if validate_quote(q, past_quotes)[0]
+        ]
+        if unused_tips:
+            return random.choice(unused_tips), chosen_theme, "fallback-tech"
     return pick_fallback_quote(fallback_path, past_quotes), chosen_theme, "fallback"
