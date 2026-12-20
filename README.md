@@ -1,11 +1,31 @@
-# Daily Bluesky Quotes Bot
+# Bluesky Quotes Bot
 
-A free, serverless bot that generates one original, darkly funny quote a day with **Google Gemini (`gemini-3.5-flash-lite`)** and posts it to **Bluesky** via **GitHub Actions** at `09:00 UTC`.
+A free bot that generates an original, darkly funny quote every **10 minutes** with **multiple AI providers** (Gemini, Groq, OpenRouter, DeepSeek, Cloudflare, Ollama) plus a 50-quote fallback, and posts it **with an image** to **Bluesky** via **GitHub Actions**.
 
-- No server required
-- No database required (`posted.json` is committed back to the repo, which also keeps GitHub Actions from pausing)
+- Optional Supabase backend (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`); otherwise `posted.json` history is committed back to the repo
 - Modular poster design (`posters/bluesky.py`) so you can add X/Twitter or Threads later without touching `main.py`
-- 50 built-in fallback quotes in `fallback.json` if Gemini ever fails
+- Discord bot (`discord_bot.py`) for slash commands + a Render/Railway-hosted auto-trigger loop
+- Dashboard (`docs/index.html` + `api/`) with a live countdown timer, Prompt Studio, and a **Post Now** button
+
+---
+
+## How posting stays on schedule (and never double-posts)
+
+Three trigger layers, all funneled through one dedupe gate:
+
+1. **GitHub cron** — two offset schedules (`*/10` and `4-59/10`) so a scheduler skip can't kill a slot.
+2. **Discord bot dispatcher** (`discord_bot.py`) — fires 60s before each 10-minute mark; if its
+   "last post" check fails 3x in a row it dispatches blindly instead of skipping forever.
+3. **Website watchdog** (`docs/index.html`) — while the dashboard is open, auto-retriggers
+   `/api/trigger` once the bot is 12+ minutes overdue (15-minute cooldown).
+
+Safety nets applied to **every** trigger (`schedule`, `workflow_dispatch`, bot, watchdog):
+
+- `scripts/post_due.py` — stdlib-only gate that skips redundant runs *before* `pip install`
+  (cheap CI).
+- `main.should_skip_run()` — skips any run whose last Bluesky post is < 9 minutes old.
+  Set `FORCE_POST=true` (or the workflow's **force** input / the dashboard's **Post Now**) to bypass.
+- Workflow `concurrency: bluesky-quote-bot` serializes runs.
 
 ---
 
@@ -13,12 +33,17 @@ A free, serverless bot that generates one original, darkly funny quote a day wit
 
 ```text
 .
-├── .github/workflows/post.yml   # Daily 09:00 UTC schedule + manual trigger
+├── .github/workflows/post.yml   # Two offset crons (every 10 min) + manual trigger
+├── scripts/post_due.py          # Stdlib-only "is a post due?" gate for CI
 ├── posters/
 │   ├── __init__.py
-│   └── bluesky.py               # BlueskyPoster with post(text) method
-├── generator.py                 # Gemini API, 10 themes, validation, fallback
-├── main.py                      # Orchestration + DRY_RUN handling
+│   └── bluesky.py               # BlueskyPoster + 1MB image upload guard
+├── generator.py                 # Multi-provider quote drafting + AI judge
+├── image_generator.py           # AI images with quote-card fallback
+├── storage.py                   # Supabase or posted.json history
+├── main.py                      # Orchestration + dedupe gate + DRY_RUN
+├── discord_bot.py               # Slash commands + auto-trigger loop (Render/Railway)
+├── api/ + docs/                 # Dashboard (Vercel/Netlify)
 ├── fallback.json                # 50 pre-written backup quotes
 ├── posted.json                  # History of posted quotes + timestamps
 ├── requirements.txt
@@ -109,11 +134,14 @@ git push -u origin main
 ## 6. Run It Manually for the First Time
 
 1. Open your repository on GitHub and click the **Actions** tab.
-2. Select **Daily Bluesky Quote Bot** on the left sidebar.
+2. Select **Bluesky Quote Bot** on the left sidebar.
 3. Click **Run workflow** (leave `dry_run` unchecked to post for real, or check it for a test run).
+   Tick **force** to bypass the 10-minute dedupe gate and post immediately.
 4. Watch the logs to confirm it generated a quote, posted to Bluesky, and committed `posted.json`.
 
-From then on, it runs automatically every day at **09:00 UTC**.
+From then on, GitHub Actions runs it on the 10-minute cron. If GitHub's scheduler skips
+slots (it does, occasionally), the Discord bot dispatcher and the dashboard watchdog
+pick up the slack — the dedupe gate guarantees at most one post per 10 minutes.
 
 ---
 
