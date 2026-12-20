@@ -88,9 +88,35 @@ def _wait_until_exact_slot(history: list[dict | str]) -> None:
         time.sleep(wait_seconds)
 
 
+def _should_skip_schedule_run(history: list[dict | str]) -> bool:
+    """Skip redundant GitHub cron runs if a post already landed within the last 9 minutes."""
+    if os.environ.get("GITHUB_EVENT_NAME", "").strip() != "schedule":
+        return False
+    if not history:
+        return False
+    last = history[-1]
+    if not isinstance(last, dict) or not last.get("timestamp"):
+        return False
+    try:
+        last_dt = datetime.fromisoformat(str(last["timestamp"]).replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    elapsed = (datetime.now(timezone.utc) - last_dt).total_seconds()
+    if 0 <= elapsed < (POST_INTERVAL_SECONDS - 60):
+        print(
+            f"Skipping duplicate schedule run: last post was {int(elapsed)}s ago "
+            f"(waiting for {POST_INTERVAL_SECONDS}s interval)."
+        )
+        return True
+    return False
+
+
 def main() -> int:
     dry_run = is_dry_run()
     history = load_posted(POSTED_PATH)
+
+    if not dry_run and _should_skip_schedule_run(history):
+        return 0
 
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
     cfg = load_config()
