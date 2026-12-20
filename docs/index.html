@@ -2313,14 +2313,25 @@
         const when = Number.isNaN(parsedTs) ? "" : ` · ${formatRelative(parsedTs, nowMs)}`;
         tags.textContent = `${themeShort} · ${mediaTag}${when}`;
 
+        const actions = document.createElement("div");
+        actions.className = "header-right";
+
+        const pngBtn = document.createElement("button");
+        pngBtn.type = "button";
+        pngBtn.className = "copy-btn";
+        pngBtn.textContent = "PNG";
+        pngBtn.addEventListener("click", () => downloadQuoteCardPng(String(item.quote), themeShort, pngBtn));
+
         const copyBtn = document.createElement("button");
         copyBtn.type = "button";
         copyBtn.className = "copy-btn";
         copyBtn.textContent = "Copy";
         copyBtn.addEventListener("click", () => copyTextWithFeedback(String(item.quote), copyBtn));
 
+        actions.appendChild(pngBtn);
+        actions.appendChild(copyBtn);
         meta.appendChild(tags);
-        meta.appendChild(copyBtn);
+        meta.appendChild(actions);
         card.appendChild(quoteEl);
         card.appendChild(meta);
         historyListEl.appendChild(card);
@@ -2582,12 +2593,18 @@
         starBtn.className = "copy-btn star-btn saved";
         starBtn.textContent = "★";
         starBtn.addEventListener("click", () => { toggleFavorite(item.quote, item.theme); renderHistory(); });
+        const pngBtn = document.createElement("button");
+        pngBtn.type = "button";
+        pngBtn.className = "copy-btn";
+        pngBtn.textContent = "PNG";
+        pngBtn.addEventListener("click", () => downloadQuoteCardPng(String(item.quote), String(item.theme || "quote"), pngBtn));
         const copyBtn = document.createElement("button");
         copyBtn.type = "button";
         copyBtn.className = "copy-btn";
         copyBtn.textContent = "Copy";
         copyBtn.addEventListener("click", () => copyTextWithFeedback(String(item.quote), copyBtn));
         actions.appendChild(starBtn);
+        actions.appendChild(pngBtn);
         actions.appendChild(copyBtn);
         meta.appendChild(tags);
         meta.appendChild(actions);
@@ -2736,9 +2753,9 @@
       copyTextWithFeedback(`> ${latestRawQuote}\n\n— *Hollow Wisdom (${genre})*`, copyMdBtn);
     });
 
-    // 6. Download Shareable PNG Quote Card (rendered in browser via Canvas)
-    downloadCardBtn.addEventListener("click", () => {
-      if (!latestRawQuote) return;
+    // 6. Download Shareable PNG Quote Card (reusable for Latest Post & Recent Posts)
+    function downloadQuoteCardPng(quoteText, genreText, btn) {
+      if (!quoteText) return;
       const canvas = document.createElement("canvas");
       canvas.width = 1080;
       canvas.height = 1080;
@@ -2763,7 +2780,7 @@
 
       ctx.fillStyle = fg;
       ctx.font = "400 58px Georgia, serif";
-      const words = latestRawQuote.split(/\s+/);
+      const words = String(quoteText).split(/\s+/);
       const lines = [];
       let line = "";
       for (const word of words) {
@@ -2781,14 +2798,22 @@
 
       ctx.fillStyle = sub;
       ctx.font = "400 26px monospace";
-      ctx.fillText((latestGenreEl.textContent || "quote").toUpperCase(), 540, 910);
+      ctx.fillText(String(genreText || "quote").toUpperCase(), 540, 910);
 
       const link = document.createElement("a");
-      link.download = "hollow-wisdom-quote.png";
+      const slug = String(genreText || "quote").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24) || "quote";
+      link.download = `hollow-wisdom-${slug}.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
-      downloadCardBtn.textContent = "Saved";
-      setTimeout(() => { downloadCardBtn.textContent = "PNG"; }, 1400);
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = "Saved";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      }
+    }
+
+    downloadCardBtn.addEventListener("click", () => {
+      downloadQuoteCardPng(latestRawQuote, latestGenreEl.textContent || "quote", downloadCardBtn);
     });
 
     // 7. Surprise Me random theme + auto-filled prompt
