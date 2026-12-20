@@ -750,9 +750,8 @@
       }
     }
 
-    function applyPostedData(data) {
-      totalPostedEl.textContent = String(data.length);
-      const latest = data[data.length - 1];
+    function applyLatestAndCount(total, latest) {
+      totalPostedEl.textContent = String(total ?? 0);
       if (latest && latest.quote) {
         latestQuoteEl.textContent = `“${latest.quote}”`;
         latestGenreEl.textContent = (latest.theme || "quote").split("(")[0].trim();
@@ -767,8 +766,26 @@
       }
     }
 
+    function applyPostedData(data) {
+      const latest = data.length ? data[data.length - 1] : null;
+      applyLatestAndCount(data.length, latest);
+    }
+
     async function loadPosted() {
       lastPollMs = Date.now();
+      try {
+        const apiRes = await fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" });
+        if (apiRes.ok) {
+          const payload = await apiRes.json();
+          applyLatestAndCount(payload.total, payload.latest);
+          if (payload.config && typeof applyConfigToUI === "function") {
+            applyConfigToUI(payload.config);
+          }
+          tick();
+          return;
+        }
+      } catch (_) {}
+
       let bestData = null;
       let bestTs = -1;
 
@@ -797,7 +814,7 @@
         applyPostedData(bestData);
         tick();
       } else if (!lastPostTimestamp) {
-        latestQuoteEl.textContent = "Could not load posted.json right now.";
+        latestQuoteEl.textContent = "Could not load latest post right now.";
       }
     }
 
@@ -975,6 +992,19 @@
       });
     });
 
+    let configLoadedOnce = false;
+
+    function applyConfigToUI(cfg, force = false) {
+      if (!cfg) return;
+      if (configLoadedOnce && !force) return;
+      configLoadedOnce = true;
+      if (cfg.selected_theme && ALL_THEMES.includes(cfg.selected_theme)) {
+        themeSelectEl.value = cfg.selected_theme;
+      }
+      customPromptEl.value = cfg.custom_prompt || "";
+      applyModeUI(["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random");
+    }
+
     async function loadBotConfig() {
       const sources = [
         `https://raw.githubusercontent.com/${REPO}/main/bot_config.json?t=${Date.now()}`,
@@ -985,11 +1015,7 @@
           const res = await fetch(url, { cache: "no-store" });
           if (!res.ok) continue;
           const cfg = await res.json();
-          if (cfg.selected_theme && ALL_THEMES.includes(cfg.selected_theme)) {
-            themeSelectEl.value = cfg.selected_theme;
-          }
-          customPromptEl.value = cfg.custom_prompt || "";
-          applyModeUI(["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random");
+          applyConfigToUI(cfg, false);
           return;
         } catch (_) {}
       }
@@ -1008,7 +1034,7 @@
       }
 
       saveConfigBtn.disabled = true;
-      setStudioStatus("Saving to GitHub…");
+      setStudioStatus("Saving…");
 
       try {
         const res = await fetch("/api/config", {
@@ -1025,7 +1051,11 @@
           setStudioStatus(data.error || "Save failed", "err");
           return;
         }
-        setStudioStatus("Saved! Applies next post", "ok");
+        configLoadedOnce = true;
+        setStudioStatus(
+          data.backend === "supabase" ? "Saved to Supabase! Applies next post" : "Saved! Applies next post",
+          "ok"
+        );
       } catch (err) {
         setStudioStatus(err.message || "Save failed", "err");
       } finally {

@@ -1,0 +1,161 @@
+"""Unified storage helper: uses Supabase when configured, otherwise local JSON files.
+
+Environment variables (optional; enables Supabase backend with zero extra packages):
+- SUPABASE_URL: e.g. https://xxxx.supabase.co
+- SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_KEY): service role key for server-side read/write
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+POSTED_PATH = BASE_DIR / "posted.json"
+BOT_CONFIG_PATH = BASE_DIR / "bot_config.json"
+
+DEFAULT_CONFIG = {
+    "mode": "random",
+    "selected_theme": "",
+    "custom_prompt": "",
+    "updated_at": "",
+}
+
+
+def _supabase_creds() -> tuple[str, str]:
+    url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    key = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+        or os.environ.get("SUPABASE_KEY", "").strip()
+    )
+    return url, key
+
+
+def is_supabase_enabled() -> bool:
+    """Return True when both SUPABASE_URL and a Supabase key are configured."""
+    url, key = _supabase_creds()
+    return bool(url and key)
+
+
+def _supabase_request(
+    method: str,
+    path: str,
+    *,
+    payload: dict | list | None = None,
+    prefer: str | None = None,
+    timeout: int = 15,
+):
+    url, key = _supabase_creds()
+    full_url = f"{url}/rest/v1/{path}"
+    headers = {
+        "apikey": key,
+        "Authorization": f"Bearer {key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    req = urllib.request.Request(full_url, data=data, headers=headers, method=method)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8").strip()
+        return json.loads(raw) if raw else None
+
+
+def load_posts(limit: int = 200) -> list[dict | str]:
+    """Load recent posts in chronological order (oldest -> newest)."""
+    if is_supabase_enabled():
+        try:
+            rows = _supabase_request(
+                "GET",
+                f"posts?select=quote,theme,last_theme,source,image_source,image_overlay,posted_to,timestamp&order=timestamp.desc&limit={limit}",
+            )
+            if isinstance(rows, list):
+                rows.reverse()
+                return rows
+        except Exception as exc:
+            print(f"Supabase load_posts failed (falling back to posted.json): {exc}")
+
+    if not POSTED_PATH.exists():
+        return []
+    raw = POSTED_PATH.read_text(encoding="utf-8").strip()
+    if not raw:
+        return []
+    data = json.loads(raw)
+    return data if isinstance(data, list) else []
+
+
+def append_post(record: dict, history: list[dict | str] | None = None) -> None:
+    """Save a new post to Supabase (if enabled) or local posted.json."""
+    if is_supabase_enabled():
+        try:
+            payload = {
+                "quote": record.get("quote", ""),
+                "theme": record.get("theme"),
+                "last_theme": record.get("last_theme") or record.get("theme"),
+                "source": record.get("source"),
+                "image_source": record.get("image_source"),
+                "image_overlay": bool(record.get("image_overlay", False)),
+                "posted_to": record.get("posted_to", []),
+                "timestamp": record.get("timestamp"),
+            }
+            _supabase_request("POST", "posts", payload=payload, prefer="return=minimal")
+            print("Saved post to Supabase.")
+            return
+        except Exception as exc:
+            print(f"Supabase append_post failed (falling back to posted.json): {exc}")
+
+    items = list(history) if history is not None else load_posts()
+    items.append(record)
+    POSTED_PATH.write_text(
+        json.dumps(items, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def get_latest_post_timestamp() -> str | None:
+    """Return ISO timestamp of the newest post in Supabase (or None)."""
+    if not is_supabase_enabled():
+        return None
+    try:
+        rows = _supabase_request("GET", "posts?select=timestamp&order=timestamp.desc&limit=1")
+        if isinstance(rows, list) and rows and rows[0].get("timestamp"):
+            return str(rows[0]["timestamp"])
+    except Exception as exc:
+        print(f"Supabase get_latest_post_timestamp failed: {exc}")
+    return None
+
+
+def load_config() -> dict:
+    """Load Prompt Studio config from Supabase (if enabled) or bot_config.json."""
+    if is_supabase_enabled():
+        try:
+            rows = _supabase_request("GET", "bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,updated_at")
+            if isinstance(rows, list) and rows:
+                row = rows[0]
+                return {
+                    "mode": str(row.get("mode", "random")).strip().lower(),
+                    "selected_theme": str(row.get("selected_theme", "")).strip(),
+                    "custom_prompt": str(row.get("custom_prompt", "")).strip(),
+                    "updated_at": str(row.get("updated_at", "")).strip(),
+                }
+        except Exception as exc:
+            print(f"Supabase load_config failed (falling back to bot_config.json): {exc}")
+
+    if not BOT_CONFIG_PATH.exists():
+        return dict(DEFAULT_CONFIG)
+    try:
+        data = json.loads(BOT_CONFIG_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {
+                "mode": str(data.get("mode", "random")).strip().lower(),
+                "selected_theme": str(data.get("selected_theme", "")).strip(),
+                "custom_prompt": str(data.get("custom_prompt", "")).strip(),
+                "updated_at": str(data.get("updated_at", "")).strip(),
+            }
+    except Exception as exc:
+        print(f"Could not read {BOT_CONFIG_PATH.name}: {exc}")
+    return dict(DEFAULT_CONFIG)

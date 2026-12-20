@@ -3,6 +3,33 @@ const { isRequestAuthenticated } = require("./_lib");
 const REPO = process.env.GITHUB_REPO || "bigem-hub/bluesky_quote_generation";
 const ALLOWED_MODES = new Set(["random", "theme", "prompt"]);
 
+function getSupabase() {
+  const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
+    ""
+  ).trim();
+  return url && key ? { url, key } : null;
+}
+
+async function saveToSupabase(sb, config) {
+  const res = await fetch(`${sb.url}/rest/v1/bot_config?on_conflict=id`, {
+    method: "POST",
+    headers: {
+      apikey: sb.key,
+      Authorization: `Bearer ${sb.key}`,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=representation",
+    },
+    body: JSON.stringify({ id: 1, ...config }),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Supabase HTTP ${res.status}: ${errText.slice(0, 160)}`);
+  }
+}
+
 async function commitFile(path, contentStr, message, token) {
   const apiUrl = `https://api.github.com/repos/${REPO}/contents/${path}`;
   const headers = {
@@ -42,13 +69,6 @@ module.exports = async (req, res) => {
     return res.status(401).json({ error: "Session expired. Please sign in again." });
   }
 
-  const token = (process.env.GITHUB_CONTENT_TOKEN || process.env.GITHUB_TOKEN || "").trim();
-  if (!token) {
-    return res.status(503).json({
-      error: "Set GITHUB_CONTENT_TOKEN in Vercel → Settings → Environment Variables first.",
-    });
-  }
-
   let body = req.body;
   if (typeof body === "string") {
     try {
@@ -73,12 +93,29 @@ module.exports = async (req, res) => {
     updated_at: new Date().toISOString(),
   };
 
+  const sb = getSupabase();
+  if (sb) {
+    try {
+      await saveToSupabase(sb, config);
+      return res.status(200).json({ ok: true, backend: "supabase", config });
+    } catch (err) {
+      return res.status(502).json({ error: err.message || "Failed to save to Supabase." });
+    }
+  }
+
+  const token = (process.env.GITHUB_CONTENT_TOKEN || process.env.GITHUB_TOKEN || "").trim();
+  if (!token) {
+    return res.status(503).json({
+      error: "Set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (or GITHUB_CONTENT_TOKEN) in Vercel.",
+    });
+  }
+
   const jsonStr = JSON.stringify(config, null, 2) + "\n";
 
   try {
     await commitFile("bot_config.json", jsonStr, "Update bot_config.json from Prompt Studio [skip ci] [vercel skip]", token);
     await commitFile("docs/bot_config.json", jsonStr, "Sync docs/bot_config.json from Prompt Studio [skip ci] [vercel skip]", token);
-    return res.status(200).json({ ok: true, config });
+    return res.status(200).json({ ok: true, backend: "github", config });
   } catch (err) {
     return res.status(502).json({ error: err.message || "Failed to save to GitHub." });
   }

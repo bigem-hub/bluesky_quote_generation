@@ -55,11 +55,13 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           OLLAMA_HOST: ${{ secrets.OLLAMA_HOST }}
           OLLAMA_MODEL: ${{ secrets.OLLAMA_MODEL }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
         run: python main.py
 
-      - name: Commit and push updated posted.json
-        if: ${{ inputs.dry_run != true }}
+      - name: Commit and push updated posted.json (only when Supabase is not used)
+        if: ${{ inputs.dry_run != true && secrets.SUPABASE_URL == '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

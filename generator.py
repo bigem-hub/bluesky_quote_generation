@@ -308,19 +308,13 @@ BOT_CONFIG_PATH = Path(__file__).resolve().parent / "bot_config.json"
 
 
 def load_bot_config() -> dict:
-    """Load optional live theme/prompt overrides from bot_config.json."""
-    if not BOT_CONFIG_PATH.exists():
-        return {"mode": "random", "selected_theme": "", "custom_prompt": ""}
+    """Load optional live theme/prompt overrides from Supabase or bot_config.json."""
     try:
-        data = json.loads(BOT_CONFIG_PATH.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return {
-                "mode": str(data.get("mode", "random")).strip().lower(),
-                "selected_theme": str(data.get("selected_theme", "")).strip(),
-                "custom_prompt": str(data.get("custom_prompt", "")).strip(),
-            }
+        from storage import load_config
+
+        return load_config()
     except Exception as exc:
-        print(f"Could not read {BOT_CONFIG_PATH.name}: {exc}")
+        print(f"Could not load bot config: {exc}")
     return {"mode": "random", "selected_theme": "", "custom_prompt": ""}
 
 

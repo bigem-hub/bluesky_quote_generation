@@ -15,6 +15,7 @@ from dotenv import load_dotenv
 from generator import generate_quote
 from image_generator import generate_image
 from posters import BlueskyPoster, DiscordPoster
+from storage import append_post, load_posts
 
 BASE_DIR = Path(__file__).resolve().parent
 POSTED_PATH = BASE_DIR / "posted.json"
@@ -31,16 +32,9 @@ def is_dry_run() -> bool:
 
 
 def load_posted(path: Path) -> list[dict | str]:
-    """Load posted quotes history from posted.json."""
-    if not path.exists():
-        return []
-    raw = path.read_text(encoding="utf-8").strip()
-    if not raw:
-        return []
-    data = json.loads(raw)
-    if not isinstance(data, list):
-        raise ValueError(f"{path.name} must contain a JSON list.")
-    return data
+    """Load posted quotes history from Supabase (if enabled) or posted.json."""
+    del path
+    return load_posts()
 
 
 def save_posted(path: Path, history: list[dict | str]) -> None:
@@ -144,20 +138,18 @@ def main() -> int:
     if not posted_to:
         raise RuntimeError(f"All posters failed: {'; '.join(errors)}")
 
-    history.append(
-        {
-            "quote": quote,
-            "theme": theme,
-            "last_theme": theme,
-            "source": source,
-            "image_source": image_source,
-            "image_overlay": has_overlay,
-            "posted_to": posted_to,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }
-    )
-    save_posted(POSTED_PATH, history)
-    print(f"Saved quote to {POSTED_PATH.name} (posted to: {', '.join(posted_to)}, total: {len(history)}).")
+    record = {
+        "quote": quote,
+        "theme": theme,
+        "last_theme": theme,
+        "source": source,
+        "image_source": image_source,
+        "image_overlay": has_overlay,
+        "posted_to": posted_to,
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    append_post(record, history)
+    print(f"Saved quote (posted to: {', '.join(posted_to)}, total seen: {len(history) + 1}).")
     return 0
 
 

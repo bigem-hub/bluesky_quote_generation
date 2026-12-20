@@ -266,7 +266,17 @@ BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 45
 
 
 def _seconds_since_last_post(repo: str) -> float | None:
-    """Return seconds elapsed since the latest timestamp in GitHub's posted.json."""
+    """Return seconds elapsed since the latest post (Supabase first, then GitHub posted.json)."""
+    try:
+        from storage import get_latest_post_timestamp
+
+        sb_ts = get_latest_post_timestamp()
+        if sb_ts:
+            dt = datetime.fromisoformat(sb_ts.replace("Z", "+00:00"))
+            return max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
+    except Exception as exc:
+        print(f"Supabase timestamp check skipped: {exc}")
+
     url = f"https://raw.githubusercontent.com/{repo}/main/posted.json?t={int(datetime.now(timezone.utc).timestamp())}"
     req = urllib.request.Request(
         url,
