@@ -1080,5 +1080,17 @@
       "bluesky"
     ],
     "timestamp": "2026-12-20T03:39:16.042661+00:00"
+  },
+  {
+    "quote": "it's 3 AM and I’m talking to the cat on the other side of the wall just to hear someone else’s snoring.",
+    "theme": "loneliness",
+    "last_theme": "loneliness",
+    "source": "groq (best of 2, judged by gemini)",
+    "image_source": null,
+    "image_overlay": false,
+    "posted_to": [
+      "bluesky"
+    ],
+    "timestamp": "2026-12-20T03:41:27.993487+00:00"
   }
 ]
