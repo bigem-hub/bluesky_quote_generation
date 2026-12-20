@@ -419,5 +419,5 @@ def generate_image(
 
             print(f"Image fact-check FAILED ({name}, attempt {attempt}): {reason}")
 
-    print("All AI image providers unavailable; rendering clean minimalist quote card.")
-    return _render_minimal_card(quote, genre), "card", f"Quote card: {quote}"[:950], True
+    print("All AI image providers unavailable or quota exhausted; posting text-only.")
+    return None, None, alt_text, False
