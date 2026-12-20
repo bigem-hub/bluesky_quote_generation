@@ -19,7 +19,12 @@ module.exports = async (req, res) => {
     const ok = isRequestAuthenticated(req);
     return res.status(ok ? 200 : 401).json({
       authenticated: ok,
-      tokenReady: Boolean(process.env.GITHUB_CONTENT_TOKEN || process.env.GITHUB_TOKEN),
+      tokenReady: Boolean(
+        process.env.SUPABASE_URL ||
+          process.env.GITHUB_CONTENT_TOKEN ||
+          process.env.GITHUB_ACTION_TOKEN ||
+          process.env.GITHUB_TOKEN
+      ),
     });
   }
 
@@ -67,6 +72,11 @@ module.exports = async (req, res) => {
   );
   return res.status(200).json({
     authenticated: true,
-    tokenReady: Boolean(process.env.GITHUB_CONTENT_TOKEN || process.env.GITHUB_TOKEN),
+    tokenReady: Boolean(
+      process.env.SUPABASE_URL ||
+        process.env.GITHUB_CONTENT_TOKEN ||
+        process.env.GITHUB_ACTION_TOKEN ||
+        process.env.GITHUB_TOKEN
+    ),
   });
 };

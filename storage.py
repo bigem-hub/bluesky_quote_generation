@@ -143,14 +143,25 @@ def append_post(record: dict, history: list[dict | str] | None = None) -> None:
     )
 
 
-def get_latest_post_timestamp() -> str | None:
-    """Return ISO timestamp of the newest post in Supabase (or None)."""
+def get_latest_post_timestamp(platform: str | None = None) -> str | None:
+    """Return ISO timestamp of the newest post in Supabase (optionally filtered by platform)."""
     if not is_supabase_enabled():
         return None
     try:
-        rows = _supabase_request("GET", "posts?select=timestamp&order=timestamp.desc&limit=1")
-        if isinstance(rows, list) and rows and rows[0].get("timestamp"):
-            return str(rows[0]["timestamp"])
+        rows = _supabase_request(
+            "GET",
+            "posts?select=timestamp,posted_to&order=timestamp.desc&limit=20",
+        )
+        if not isinstance(rows, list):
+            return None
+        for row in rows:
+            if not isinstance(row, dict) or not row.get("timestamp"):
+                continue
+            if not platform:
+                return str(row["timestamp"])
+            posted_to = row.get("posted_to") or []
+            if any(platform in str(p).lower() for p in posted_to):
+                return str(row["timestamp"])
     except Exception as exc:
         print(f"Supabase get_latest_post_timestamp failed: {exc}")
     return None

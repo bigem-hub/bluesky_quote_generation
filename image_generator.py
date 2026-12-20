@@ -217,6 +217,22 @@ def fact_check_image(image_bytes: bytes, quote: str, genre: str) -> tuple[bool, 
         return True, f"basic check passed (vision check unavailable: {exc})"
 
 
+def _format_http_error_body(exc: urllib.error.HTTPError) -> str:
+    """Safely format an HTTP error body without dumping binary image bytes to logs."""
+    try:
+        content_type = (exc.headers.get("Content-Type") if exc.headers else "") or ""
+        raw = exc.read()
+        if (
+            "image/" in content_type.lower()
+            or raw.startswith(b"\xff\xd8")
+            or raw.startswith(b"\x89PNG")
+        ):
+            return f"<binary {content_type or 'image'} response, {len(raw)} bytes>"
+        return raw.decode("utf-8", errors="ignore")[:300]
+    except Exception:
+        return "<unreadable error body>"
+
+
 def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     for path in _FONT_CANDIDATES:
         if os.path.exists(path):
@@ -400,9 +416,9 @@ def generate_image(
             try:
                 image_bytes = fn(prompt)
             except urllib.error.HTTPError as exc:
-                body = exc.read().decode("utf-8", errors="ignore")[:300]
+                body = _format_http_error_body(exc)
                 print(f"Image provider '{name}' HTTP {exc.code}: {body}")
-                if exc.code in (400, 401, 402, 403, 404, 410, 429):
+                if exc.code in (400, 401, 402, 403, 404, 410, 429, 503):
                     break
                 continue
             except Exception as exc:

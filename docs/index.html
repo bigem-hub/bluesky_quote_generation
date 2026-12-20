@@ -1672,25 +1672,37 @@
     }
 
     let lastPollMs = 0;
+    let isPolling = false;
 
     function tick() {
       const now = new Date();
       const nowMs = now.getTime();
-      const nextMs = getNextSlot(nowMs);
-      const remainingMs = Math.max(0, nextMs - nowMs);
-      const totalSec = Math.ceil(remainingMs / 1000);
-      const mins = Math.floor(totalSec / 60);
-      const secs = totalSec % 60;
+      const sinceLastMs = lastPostTimestamp ? Math.max(0, nowMs - lastPostTimestamp) : null;
+      const isOverdue = sinceLastMs !== null && sinceLastMs >= INTERVAL_MS;
+      const nextMs = lastPostTimestamp ? lastPostTimestamp + INTERVAL_MS : getNextSlot(nowMs);
 
-      // Detect if we are just past an expected post slot waiting for the new post to land.
-      const sinceLastMs = lastPostTimestamp ? nowMs - lastPostTimestamp : null;
-      const overdue = sinceLastMs !== null && sinceLastMs >= INTERVAL_MS && sinceLastMs < INTERVAL_MS + 120000;
-
-      countdownEl.textContent = overdue ? "00:00" : `${pad(mins)}:${pad(secs)}`;
-      statusLabelEl.textContent = overdue || remainingMs <= 5000 ? "Posting soon" : "Next post in";
-
-      const progress = overdue ? 1 : 1 - remainingMs / INTERVAL_MS;
-      ringEl.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - progress)}`;
+      if (isOverdue) {
+        const overdueSec = Math.floor((sinceLastMs - INTERVAL_MS) / 1000);
+        if (overdueSec < 25) {
+          countdownEl.textContent = "00:00";
+          statusLabelEl.textContent = "Posting now…";
+        } else {
+          const om = Math.floor(overdueSec / 60);
+          const os = overdueSec % 60;
+          countdownEl.textContent = `+${pad(om)}:${pad(os)}`;
+          statusLabelEl.textContent = overdueSec < 120 ? "Waiting for post" : "Delayed · tap Post Now";
+        }
+        ringEl.style.strokeDashoffset = "0";
+      } else {
+        const remainingMs = Math.max(0, nextMs - nowMs);
+        const totalSec = Math.ceil(remainingMs / 1000);
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        countdownEl.textContent = `${pad(mins)}:${pad(secs)}`;
+        statusLabelEl.textContent = remainingMs <= 5000 ? "Posting soon" : "Next post in";
+        const progress = 1 - remainingMs / INTERVAL_MS;
+        ringEl.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - progress)}`;
+      }
 
       const nextDate = new Date(nextMs);
       nextAtEl.textContent = `${nextDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} local`;
@@ -1702,10 +1714,12 @@
         latestTimeEl.textContent = ago;
       }
 
-      // Poll faster (every 10s) when a post is due/overdue, otherwise every 30s.
-      const pollInterval = overdue || remainingMs <= 30000 ? 10000 : 30000;
-      if (nowMs - lastPollMs >= pollInterval) {
-        loadPosted();
+      if (!pollingPaused && !isPolling) {
+        const remainingForPoll = isOverdue ? 0 : Math.max(0, nextMs - nowMs);
+        const pollInterval = isOverdue ? (sinceLastMs - INTERVAL_MS < 120000 ? 6000 : 15000) : remainingForPoll <= 30000 ? 8000 : 25000;
+        if (nowMs - lastPollMs >= pollInterval) {
+          loadPosted();
+        }
       }
     }
 
@@ -1741,49 +1755,67 @@
     }
 
     async function loadPosted() {
+      if (isPolling) return;
+      isPolling = true;
       lastPollMs = Date.now();
       try {
-        const apiRes = await fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" });
-        if (apiRes.ok) {
-          const payload = await apiRes.json();
-          applyLatestAndCount(payload.total, payload.latest, payload.recent || (payload.latest ? [payload.latest] : []));
-          if (payload.config && typeof applyConfigToUI === "function") {
-            applyConfigToUI(payload.config);
+        try {
+          const apiRes = await fetch(`/api/data?t=${Date.now()}`, { cache: "no-store" });
+          if (apiRes.status === 401) {
+            showAuth("Session expired. Enter your 6-digit code.");
+            return;
           }
-          tick();
-          return;
-        }
-      } catch (_) {}
-
-      let bestData = null;
-      let bestTs = -1;
-
-      await Promise.all(
-        POSTED_SOURCES.map(async (url) => {
-          try {
-            const sep = url.includes("?") ? "&" : "?";
-            const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
-            if (!res.ok) return;
-            const data = await res.json();
-            if (!Array.isArray(data)) return;
-            const latest = data[data.length - 1];
-            const ts = latest && latest.timestamp ? Date.parse(latest.timestamp) : 0;
-            const score = Number.isNaN(ts) ? 0 : ts;
-            if (!bestData || score > bestTs || (score === bestTs && data.length > bestData.length)) {
-              bestData = data;
-              bestTs = score;
+          if (apiRes.ok) {
+            const payload = await apiRes.json();
+            const recentList = payload.recent || (payload.latest ? [payload.latest] : []);
+            // Sync the Bluesky countdown clock strictly to the newest Bluesky post.
+            const latestBsky = recentList.find((p) => {
+              if (!p || !p.timestamp) return false;
+              if (!Array.isArray(p.posted_to) || !p.posted_to.length) return true;
+              return p.posted_to.some((t) => String(t).toLowerCase().includes("bluesky"));
+            }) || payload.latest;
+            applyLatestAndCount(payload.total, latestBsky || payload.latest, recentList);
+            if (payload.config && typeof applyConfigToUI === "function") {
+              applyConfigToUI(payload.config, payload.source === "supabase" && configSource !== "saved" && configSource !== "supabase");
+              if (payload.source === "supabase") configSource = "supabase";
             }
-          } catch (_) {
-            // Ignore unreachable source.
+            tick();
+            return;
           }
-        })
-      );
+        } catch (_) {}
 
-      if (bestData) {
-        applyPostedData(bestData);
-        tick();
-      } else if (!lastPostTimestamp) {
-        latestQuoteEl.textContent = "Could not load latest post right now.";
+        let bestData = null;
+        let bestTs = -1;
+
+        await Promise.all(
+          POSTED_SOURCES.map(async (url) => {
+            try {
+              const sep = url.includes("?") ? "&" : "?";
+              const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: "no-store" });
+              if (!res.ok) return;
+              const data = await res.json();
+              if (!Array.isArray(data)) return;
+              const latest = data[data.length - 1];
+              const ts = latest && latest.timestamp ? Date.parse(latest.timestamp) : 0;
+              const score = Number.isNaN(ts) ? 0 : ts;
+              if (!bestData || score > bestTs || (score === bestTs && data.length > bestData.length)) {
+                bestData = data;
+                bestTs = score;
+              }
+            } catch (_) {
+              // Ignore unreachable source.
+            }
+          })
+        );
+
+        if (bestData) {
+          applyPostedData(bestData);
+          tick();
+        } else if (!lastPostTimestamp) {
+          latestQuoteEl.textContent = "Could not load latest post right now.";
+        }
+      } finally {
+        isPolling = false;
       }
     }
 
@@ -2018,6 +2050,7 @@
     });
 
     let configLoadedOnce = false;
+    let configSource = "none";
     const currentThemeValueEl = document.getElementById("currentThemeValue");
 
     function updateCurrentThemeBadge(cfg) {
@@ -2044,6 +2077,7 @@
         themeSelectEl.value = cfg.selected_theme;
       }
       customPromptEl.value = cfg.custom_prompt || "";
+      if (typeof updatePromptCounter === "function") updatePromptCounter();
       includeImageToggle.checked = cfg.include_image !== false;
       updateImageSub();
       updateCurrentThemeBadge(cfg);
@@ -2051,6 +2085,7 @@
     }
 
     async function loadBotConfig() {
+      if (configSource === "supabase" || configSource === "saved") return;
       const sources = [
         `https://raw.githubusercontent.com/${REPO}/main/bot_config.json?t=${Date.now()}`,
         `./bot_config.json?t=${Date.now()}`
@@ -2060,7 +2095,10 @@
           const res = await fetch(url, { cache: "no-store" });
           if (!res.ok) continue;
           const cfg = await res.json();
-          applyConfigToUI(cfg, false);
+          if (configSource === "none") {
+            applyConfigToUI(cfg, false);
+            configSource = "github";
+          }
           return;
         } catch (_) {}
       }
@@ -2098,6 +2136,7 @@
           return;
         }
         configLoadedOnce = true;
+        configSource = "saved";
         updateCurrentThemeBadge(data.config || config);
         if (data.needsMigration) {
           setStudioStatus("Saved! Run ALTER TABLE in Supabase for image toggle", "err");
@@ -2666,12 +2705,10 @@
       postNowStatusEl.textContent = pollingPaused ? "Live auto-refresh paused" : "Auto-uploads every 10 min";
     });
 
-    // Wrap tick to keep ambient bar & paused state synced
+    // Wrap tick to keep ambient bar & paused state synced (countdown always ticks live!)
     const _baseTick = tick;
     tick = function () {
-      if (!pollingPaused) {
-        _baseTick();
-      }
+      _baseTick();
       if (lastPostTimestamp) {
         const pct = Math.min(100, Math.max(0, ((Date.now() - lastPostTimestamp) / INTERVAL_MS) * 100));
         ambientFillEl.style.width = `${pct.toFixed(1)}%`;

@@ -33,8 +33,8 @@ from dotenv import load_dotenv
 
 from generator import generate_quote
 from image_generator import generate_image
-from main import FALLBACK_PATH, POSTED_PATH, load_posted, save_posted
-from storage import load_config
+from main import FALLBACK_PATH, POSTED_PATH, load_posted
+from storage import append_post, is_supabase_enabled, load_config
 
 BASE_DIR = Path(__file__).resolve().parent
 CHANNELS_PATH = BASE_DIR / "discord_channels.json"
@@ -112,6 +112,12 @@ class QuotesBot(discord.Client):
     async def setup_hook(self) -> None:
         synced = await self.tree.sync()
         print(f"Synced {len(synced)} slash command(s): {', '.join(c.name for c in synced)}")
+        token_name = _get_github_token_name()
+        print(
+            f"Scheduler diagnostics -> supabase={'ON' if is_supabase_enabled() else 'OFF'}, "
+            f"github_token={token_name or 'MISSING'}, "
+            f"bluesky_direct={'ON' if (os.environ.get('BSKY_HANDLE') and os.environ.get('BSKY_APP_PASSWORD')) else 'OFF'}"
+        )
         if not auto_post_loop.is_running():
             auto_post_loop.start()
         if not bluesky_trigger_loop.is_running():
@@ -137,8 +143,7 @@ async def quote_command(interaction: discord.Interaction) -> None:
             await interaction.followup.send(embed=embed)
 
         history = load_posted(POSTED_PATH)
-        history.append(record)
-        save_posted(POSTED_PATH, history)
+        append_post(record, history)
     except Exception as exc:
         await interaction.followup.send(f"Failed to generate quote: {exc}", ephemeral=True)
 
@@ -256,8 +261,7 @@ async def auto_post_loop() -> None:
     if delivered:
         record["posted_to"] = [f"discord-bot:{len(delivered)}-servers"]
         history = load_posted(POSTED_PATH)
-        history.append(record)
-        save_posted(POSTED_PATH, history)
+        append_post(record, history)
         print(f"Auto-posted to {len(delivered)} server(s).")
 
 
@@ -273,11 +277,11 @@ BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 90
 
 
 def _seconds_since_last_post(repo: str) -> float | None:
-    """Return seconds elapsed since the latest post (Supabase first, then GitHub posted.json)."""
+    """Return seconds elapsed since the latest Bluesky post (Supabase first, then posted.json)."""
     try:
         from storage import get_latest_post_timestamp
 
-        sb_ts = get_latest_post_timestamp()
+        sb_ts = get_latest_post_timestamp(platform="bluesky") or get_latest_post_timestamp()
         if sb_ts:
             dt = datetime.fromisoformat(sb_ts.replace("Z", "+00:00"))
             return max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
@@ -304,16 +308,28 @@ def _seconds_since_last_post(repo: str) -> float | None:
 def _seconds_since_last_workflow_run(repo: str, gh_token: str) -> float | None:
     """Return seconds elapsed since the most recent post.yml run started (or 0 if active)."""
     url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/runs?per_page=1"
-    headers = {
+    base_headers = {
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "hollow-wisdom-discord-bot/1.0",
     }
+    headers = dict(base_headers)
     if gh_token:
         headers["Authorization"] = f"Bearer {gh_token}"
-    req = urllib.request.Request(url, headers=headers, method="GET")
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+
+    try:
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        # Repo is public: retry unauthenticated if the token is rejected for read access.
+        if exc.code in (401, 403) and gh_token:
+            req = urllib.request.Request(url, headers=base_headers, method="GET")
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        else:
+            raise
+
     runs = data.get("workflow_runs") or []
     if not runs:
         return None
@@ -328,9 +344,33 @@ def _seconds_since_last_workflow_run(repo: str, gh_token: str) -> float | None:
     return max(0.0, (datetime.now(timezone.utc) - dt).total_seconds())
 
 
+def _get_github_token_name() -> str | None:
+    for name in ("GITHUB_ACTION_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "GITHUB_CONTENT_TOKEN"):
+        if os.environ.get(name, "").strip():
+            return name
+    return None
+
+
+def _get_github_token_candidates() -> list[tuple[str, str]]:
+    seen: set[str] = set()
+    out: list[tuple[str, str]] = []
+    for name in ("GITHUB_ACTION_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "GITHUB_CONTENT_TOKEN"):
+        val = os.environ.get(name, "").strip()
+        if val and val not in seen:
+            seen.add(val)
+            out.append((name, val))
+    return out
+
+
+def _get_github_token() -> str:
+    cands = _get_github_token_candidates()
+    return cands[0][1] if cands else ""
+
+
 def _trigger_github_bluesky_workflow() -> str:
-    """Trigger post.yml in exact sync with posted.json (the same timestamp the website timer uses)."""
-    gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    """Trigger post.yml in exact sync with the latest Bluesky post (+10 min)."""
+    token_candidates = _get_github_token_candidates()
+    gh_token = token_candidates[0][1] if token_candidates else ""
     repo = os.environ.get("GITHUB_REPO", "bigem-hub/bluesky_quote_generation").strip()
 
     try:
@@ -339,7 +379,7 @@ def _trigger_github_bluesky_workflow() -> str:
         if run_elapsed is not None and run_elapsed < 120:
             return f"SKIP (active/recent run {int(run_elapsed)}s ago)"
 
-        # 2. Match docs/index.html (last post + 10 min), starting ~45s early so the
+        # 2. Match docs/index.html (last post + 10 min), starting 90s early so the
         #    quote + image are ready and post right when the timer hits 00:00.
         post_elapsed = _seconds_since_last_post(repo)
         trigger_at = BLUESKY_INTERVAL_SECONDS - BLUESKY_PRE_TRIGGER_LEAD_SECONDS
@@ -356,47 +396,54 @@ def _trigger_github_bluesky_workflow() -> str:
 
     url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/dispatches"
     payload = json.dumps({"ref": "main"}).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {gh_token}",
-            "Accept": "application/vnd.github+json",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "Content-Type": "application/json",
-            "User-Agent": "hollow-wisdom-discord-bot/1.0",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return f"TRIGGERED (HTTP {resp.status})"
+    errors: list[str] = []
+    for env_name, token in token_candidates:
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "Content-Type": "application/json",
+                "User-Agent": "hollow-wisdom-discord-bot/1.0",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                return f"TRIGGERED via {env_name} (HTTP {resp.status})"
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")[:200]
+            errors.append(f"{env_name} HTTP {exc.code}: {detail}")
+        except Exception as exc:
+            errors.append(f"{env_name}: {exc}")
+
+    raise RuntimeError(" | ".join(errors) or "No GitHub token available")
 
 
 @tasks.loop(seconds=15)
 async def bluesky_trigger_loop() -> None:
     """Check every 15s and trigger Bluesky right when the website timer hits 00:00."""
-    gh_token = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    gh_token = _get_github_token()
     if gh_token:
         try:
             result = await asyncio.to_thread(_trigger_github_bluesky_workflow)
             if not result.startswith("SKIP"):
                 print(f"Bluesky scheduler: {result}")
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="ignore")[:250]
-            print(f"Failed to trigger Bluesky workflow: HTTP {exc.code}: {detail}")
+            return
         except Exception as exc:
             print(f"Failed to trigger Bluesky workflow: {exc}")
-        return
+            # Fall through to direct Bluesky posting only if BSKY creds are configured.
 
     bsky_handle = os.environ.get("BSKY_HANDLE", "").strip()
     bsky_password = os.environ.get("BSKY_APP_PASSWORD", "").strip()
     if bsky_handle and bsky_password:
         try:
-            history = load_posted(POSTED_PATH)
-            if history and isinstance(history[-1], dict) and history[-1].get("timestamp"):
-                dt = datetime.fromisoformat(str(history[-1]["timestamp"]).replace("Z", "+00:00"))
-                if (datetime.now(timezone.utc) - dt).total_seconds() < BLUESKY_INTERVAL_SECONDS:
-                    return
+            repo = os.environ.get("GITHUB_REPO", "bigem-hub/bluesky_quote_generation").strip()
+            post_elapsed = await asyncio.to_thread(_seconds_since_last_post, repo)
+            if post_elapsed is not None and post_elapsed < BLUESKY_INTERVAL_SECONDS:
+                return
 
             from posters import BlueskyPoster
 
@@ -408,10 +455,10 @@ async def bluesky_trigger_loop() -> None:
                 image=image_bytes,
                 image_alt=f"Minimalist moody illustration for the quote: {post_text}",
             )
+            await asyncio.to_thread(poster.engage_with_interactions, 10)
             record["posted_to"] = ["bluesky-render"]
             history = load_posted(POSTED_PATH)
-            history.append(record)
-            save_posted(POSTED_PATH, history)
+            append_post(record, history)
             print("Posted directly to Bluesky from Render.")
         except Exception as exc:
             print(f"Direct Bluesky post failed: {exc}")

@@ -72,6 +72,7 @@ async function fetchFromGitHub() {
     fetch(`https://raw.githubusercontent.com/${REPO}/main/bot_config.json?t=${t}`),
   ]);
 
+  const posts = postsRes.ok ? await postsRes.json() : [];
   const list = Array.isArray(posts) ? posts : [];
   const total = list.length;
   const latest = total ? list[total - 1] : null;

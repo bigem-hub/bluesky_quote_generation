@@ -70,16 +70,27 @@ def _format_bluesky_post(quote: str) -> str:
     return combined if len(combined) <= BLUESKY_MAX_POST_LENGTH else quote
 
 
+def _latest_bluesky_dt(history: list[dict | str]) -> datetime | None:
+    """Return the UTC timestamp of the newest Bluesky post (ignoring Discord-only entries)."""
+    for entry in reversed(history):
+        if not isinstance(entry, dict) or not entry.get("timestamp"):
+            continue
+        posted_to = entry.get("posted_to")
+        if isinstance(posted_to, list) and posted_to:
+            if not any("bluesky" in str(p).lower() for p in posted_to):
+                continue
+        try:
+            dt = datetime.fromisoformat(str(entry["timestamp"]).replace("Z", "+00:00"))
+            return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
+
+
 def _wait_until_exact_slot(history: list[dict | str]) -> None:
     """When triggered early, wait the remaining few seconds to post exactly at +10 min."""
-    if not history:
-        return
-    last = history[-1]
-    if not isinstance(last, dict) or not last.get("timestamp"):
-        return
-    try:
-        last_dt = datetime.fromisoformat(str(last["timestamp"]).replace("Z", "+00:00"))
-    except ValueError:
+    last_dt = _latest_bluesky_dt(history)
+    if last_dt is None:
         return
     target_ts = last_dt.timestamp() + POST_INTERVAL_SECONDS
     wait_seconds = target_ts - datetime.now(timezone.utc).timestamp()
@@ -89,22 +100,16 @@ def _wait_until_exact_slot(history: list[dict | str]) -> None:
 
 
 def _should_skip_schedule_run(history: list[dict | str]) -> bool:
-    """Skip redundant GitHub cron runs if a post already landed within the last 9 minutes."""
+    """Skip redundant GitHub cron runs if a Bluesky post already landed within the last 9 minutes."""
     if os.environ.get("GITHUB_EVENT_NAME", "").strip() != "schedule":
         return False
-    if not history:
-        return False
-    last = history[-1]
-    if not isinstance(last, dict) or not last.get("timestamp"):
-        return False
-    try:
-        last_dt = datetime.fromisoformat(str(last["timestamp"]).replace("Z", "+00:00"))
-    except ValueError:
+    last_dt = _latest_bluesky_dt(history)
+    if last_dt is None:
         return False
     elapsed = (datetime.now(timezone.utc) - last_dt).total_seconds()
     if 0 <= elapsed < (POST_INTERVAL_SECONDS - 60):
         print(
-            f"Skipping duplicate schedule run: last post was {int(elapsed)}s ago "
+            f"Skipping duplicate schedule run: last Bluesky post was {int(elapsed)}s ago "
             f"(waiting for {POST_INTERVAL_SECONDS}s interval)."
         )
         return True

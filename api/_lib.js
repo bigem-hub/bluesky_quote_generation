@@ -7,6 +7,7 @@ function getSecret() {
   return (
     process.env.SESSION_SECRET ||
     process.env.GITHUB_CONTENT_TOKEN ||
+    process.env.GITHUB_ACTION_TOKEN ||
     process.env.GITHUB_TOKEN ||
     process.env.ACCESS_PIN ||
     ""

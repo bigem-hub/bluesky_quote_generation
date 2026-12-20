@@ -553,16 +553,34 @@ def _call_groq(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_to
 
 def _call_openrouter(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
     api_key = os.environ["OPENROUTER_API_KEY"].strip()
-    model = os.environ.get("OPENROUTER_MODEL", "").strip() or DEFAULT_OPENROUTER_MODEL
-    return _call_openai_compat(
-        prompt,
-        url="https://openrouter.ai/api/v1/chat/completions",
-        api_key=api_key,
-        model=model,
-        system_instruction=system_instruction,
-        max_tokens=max_tokens,
-        extra_headers={"HTTP-Referer": "https://github.com", "X-Title": "Bluesky Quotes Bot"},
-    )
+    configured_model = os.environ.get("OPENROUTER_MODEL", "").strip()
+    model = configured_model or DEFAULT_OPENROUTER_MODEL
+    try:
+        return _call_openai_compat(
+            prompt,
+            url="https://openrouter.ai/api/v1/chat/completions",
+            api_key=api_key,
+            model=model,
+            system_instruction=system_instruction,
+            max_tokens=max_tokens,
+            extra_headers={"HTTP-Referer": "https://github.com", "X-Title": "Bluesky Quotes Bot"},
+        )
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404 and configured_model and configured_model != DEFAULT_OPENROUTER_MODEL:
+            print(
+                f"openrouter model '{configured_model}' returned 404; "
+                f"retrying with default '{DEFAULT_OPENROUTER_MODEL}'..."
+            )
+            return _call_openai_compat(
+                prompt,
+                url="https://openrouter.ai/api/v1/chat/completions",
+                api_key=api_key,
+                model=DEFAULT_OPENROUTER_MODEL,
+                system_instruction=system_instruction,
+                max_tokens=max_tokens,
+                extra_headers={"HTTP-Referer": "https://github.com", "X-Title": "Bluesky Quotes Bot"},
+            )
+        raise
 
 
 def _call_deepseek(prompt: str, system_instruction: str = SYSTEM_INSTRUCTION, max_tokens: int = 120) -> str:
