@@ -24,6 +24,22 @@
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button,
+    a,
+    select,
+    input,
+    textarea,
+    label {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:focus:not(:focus-visible),
+    select:focus:not(:focus-visible),
+    label:focus:not(:focus-visible) {
+      outline: none;
     }
 
     html, body {
@@ -253,6 +269,35 @@
       display: flex;
       flex-direction: column;
       gap: 14px;
+    }
+
+    .current-theme-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      font-size: 11px;
+    }
+
+    .current-theme-label {
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--dim);
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    .current-theme-value {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--live);
+      text-align: right;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .studio-header {
@@ -702,6 +747,11 @@
         <span id="activeModeLabel">random</span>
       </div>
 
+      <div class="current-theme-bar" aria-live="polite">
+        <span class="current-theme-label">Current theme</span>
+        <span class="current-theme-value" id="currentThemeValue">Loading…</span>
+      </div>
+
       <div class="mode-tabs" role="tablist">
         <button class="mode-btn active" type="button" data-mode="random">Random</button>
         <button class="mode-btn" type="button" data-mode="theme">Pick Theme</button>
@@ -1135,6 +1185,20 @@
     });
 
     let configLoadedOnce = false;
+    const currentThemeValueEl = document.getElementById("currentThemeValue");
+
+    function updateCurrentThemeBadge(cfg) {
+      if (!currentThemeValueEl || !cfg) return;
+      const mode = ["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random";
+      const imageTag = cfg.include_image === false ? "text only" : "with image";
+      let label = `Random (${ALL_THEMES.length} themes)`;
+      if (mode === "theme" && cfg.selected_theme) {
+        label = cfg.selected_theme;
+      } else if (mode === "prompt") {
+        label = "Custom prompt";
+      }
+      currentThemeValueEl.textContent = `${label} · ${imageTag}`;
+    }
 
     function applyConfigToUI(cfg, force = false) {
       if (!cfg) return;
@@ -1146,6 +1210,7 @@
       customPromptEl.value = cfg.custom_prompt || "";
       includeImageToggle.checked = cfg.include_image !== false;
       updateImageSub();
+      updateCurrentThemeBadge(cfg);
       applyModeUI(["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random");
     }
 
@@ -1197,6 +1262,7 @@
           return;
         }
         configLoadedOnce = true;
+        updateCurrentThemeBadge(data.config || config);
         if (data.needsMigration) {
           setStudioStatus("Saved! Run ALTER TABLE in Supabase for image toggle", "err");
         } else {
