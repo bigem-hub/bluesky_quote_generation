@@ -31,6 +31,10 @@ DEFAULT_CONFIG = {
 
 def _supabase_creds() -> tuple[str, str]:
     url = os.environ.get("SUPABASE_URL", "").strip().rstrip("/")
+    # Guard against accidentally pasting ".../rest/v1" into SUPABASE_URL.
+    for suffix in ("/rest/v1", "/rest"):
+        if url.endswith(suffix):
+            url = url[: -len(suffix)].rstrip("/")
     key = (
         os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
         or os.environ.get("SUPABASE_KEY", "").strip()
@@ -64,9 +68,13 @@ def _supabase_request(
         headers["Prefer"] = prefer
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(full_url, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        raw = resp.read().decode("utf-8").strip()
-        return json.loads(raw) if raw else None
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8").strip()
+            return json.loads(raw) if raw else None
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="ignore")[:300]
+        raise RuntimeError(f"HTTP {exc.code} on {method} {path}: {body}") from exc
 
 
 def load_posts(limit: int = 200) -> list[dict | str]:

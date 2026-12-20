@@ -609,7 +609,7 @@ def _generate_from_provider(
         except urllib.error.HTTPError as exc:
             body = exc.read().decode("utf-8", errors="ignore")[:300]
             print(f"{provider_name} HTTP {exc.code}: {body}")
-            if exc.code in (400, 401, 403, 404):
+            if exc.code in (400, 401, 402, 403, 404, 429):
                 break
             feedback = f"HTTP {exc.code} error on previous attempt"
             continue

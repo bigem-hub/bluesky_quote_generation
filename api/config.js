@@ -4,7 +4,8 @@ const REPO = process.env.GITHUB_REPO || "bigem-hub/bluesky_quote_generation";
 const ALLOWED_MODES = new Set(["random", "theme", "prompt"]);
 
 function getSupabase() {
-  const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  let url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  url = url.replace(/\/rest(\/v1)?$/, "");
   const key = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_KEY ||

@@ -10,11 +10,16 @@ function wrapVercelHandler(handler) {
       headers[k.toLowerCase()] = v;
     }
 
+    const decodedBody =
+      event.body && event.isBase64Encoded
+        ? Buffer.from(event.body, "base64").toString("utf8")
+        : event.body || "";
+
     const req = {
       method: event.httpMethod,
       headers,
       query: event.queryStringParameters || {},
-      body: event.body || "",
+      body: decodedBody,
     };
 
     const resHeaders = { "Content-Type": "application/json" };
