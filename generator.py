@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import difflib
 import json
 import os
@@ -585,6 +586,108 @@ def pick_fallback_quote(fallback_path: Path, past_quotes: list[str]) -> str:
     return random.choice(pool)
 
 
+def _generate_from_provider(
+    provider_name: str,
+    call_fn: Callable,
+    chosen_theme: str,
+    recent_quotes: list[str],
+    past_quotes: list[str],
+    headlines: list[str],
+    custom_prompt: str,
+    max_attempts: int,
+) -> tuple[str, str] | None:
+    """Ask one AI provider for a valid candidate (with retries)."""
+    feedback: str | None = None
+    for attempt in range(1, max_attempts + 1):
+        print(
+            f"Drafting via {provider_name} "
+            f"(attempt {attempt}/{max_attempts}, theme: {chosen_theme})..."
+        )
+        prompt = _build_prompt(
+            chosen_theme,
+            recent_quotes,
+            feedback=feedback,
+            headlines=headlines,
+            custom_prompt=custom_prompt,
+        )
+        try:
+            raw_text = call_fn(prompt)
+        except urllib.error.HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="ignore")[:300]
+            print(f"{provider_name} HTTP {exc.code}: {body}")
+            if exc.code in (400, 401, 403, 404):
+                break
+            feedback = f"HTTP {exc.code} error on previous attempt"
+            continue
+        except Exception as exc:
+            print(f"{provider_name} error on attempt {attempt}/{max_attempts}: {exc}")
+            err_str = str(exc)
+            if "404" in err_str or "401" in err_str or "403" in err_str or "NOT_FOUND" in err_str:
+                break
+            feedback = "API error on previous attempt"
+            continue
+
+        candidate = _clean_model_output(raw_text)
+        is_valid, reason = validate_quote(candidate, past_quotes)
+        if is_valid:
+            print(f"Candidate ready from {provider_name}: {candidate!r}")
+            return provider_name, candidate
+
+        print(f"Rejected draft from {provider_name} (attempt {attempt}/{max_attempts}): {reason}")
+        feedback = reason
+
+    return None
+
+
+def _select_best_candidate(
+    candidates: list[tuple[str, str]],
+    chosen_theme: str,
+    custom_prompt: str,
+    providers: list[tuple[str, Callable]],
+) -> tuple[str, str]:
+    """Compare candidates from all AI agents and finalize the single best one."""
+    if len(candidates) == 1:
+        provider_name, text = candidates[0]
+        return text, provider_name
+
+    numbered = "\n".join(
+        f"{idx}. [{name}] {text}" for idx, (name, text) in enumerate(candidates, start=1)
+    )
+    extra = f'\nExtra user direction: "{custom_prompt}"' if custom_prompt else ""
+    judge_system = (
+        "You are a ruthless, tasteful editor picking the single best short post for Bluesky/Discord. "
+        "Pick the one that is most original, sharp, memorable, accurate, and clearly matches the theme. "
+        'Reply ONLY with valid JSON (no markdown fences): {"best": <number>, "reason": "short reason"}'
+    )
+    judge_prompt = (
+        f'Theme: "{chosen_theme}"{extra}\n\n'
+        f"Candidates:\n{numbered}\n\n"
+        f"Pick the single best candidate (1 to {len(candidates)})."
+    )
+
+    for judge_name, judge_fn in providers:
+        try:
+            raw = judge_fn(judge_prompt, system_instruction=judge_system, max_tokens=100)
+            cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+            data = json.loads(cleaned)
+            choice_idx = int(data.get("best", 0)) - 1
+            reason = str(data.get("reason", "")).strip()
+            if 0 <= choice_idx < len(candidates):
+                winner_name, winner_text = candidates[choice_idx]
+                print(
+                    f"AI Judge ({judge_name}) picked #{choice_idx + 1} [{winner_name}] "
+                    f"out of {len(candidates)}: {reason}"
+                )
+                return winner_text, f"{winner_name} (best of {len(candidates)}, judged by {judge_name})"
+        except Exception as exc:
+            print(f"Judge '{judge_name}' skipped: {exc}")
+
+    # Heuristic fallback: prefer crisp mid-length posts (~85 chars).
+    winner_name, winner_text = min(candidates, key=lambda item: abs(len(item[1]) - 85))
+    print(f"Judge unavailable; picked [{winner_name}] out of {len(candidates)} heuristically.")
+    return winner_text, f"{winner_name} (best of {len(candidates)})"
+
+
 def generate_quote(
     history: list[dict | str],
     fallback_path: Path,
@@ -592,12 +695,7 @@ def generate_quote(
     theme: str | None = None,
     max_attempts: int = MAX_ATTEMPTS_PER_PROVIDER,
 ) -> tuple[str, str, str]:
-    """Generate a validated quote using any configured API provider.
-
-    Returns (quote_text, theme_used, source) where source is the provider name
-    (e.g. "gemini", "groq", "openrouter", "deepseek", "cloudflare", "ollama")
-    or "fallback".
-    """
+    """Generate candidates from ALL configured AI providers in parallel and pick the best one."""
     past_quotes = extract_quote_texts(history)
     recent_quotes = past_quotes[-HISTORY_LIMIT:]
     config = load_bot_config()
@@ -631,48 +729,40 @@ def generate_quote(
         print("No text generation API keys configured; falling back to fallback.json.")
         return pick_fallback_quote(fallback_path, past_quotes), chosen_theme, "fallback"
 
-    for provider_name, call_fn in providers:
-        feedback: str | None = None
-        for attempt in range(1, max_attempts + 1):
-            print(
-                f"Generating quote via {provider_name} "
-                f"(attempt {attempt}/{max_attempts}, genre: {chosen_theme})..."
-            )
-            prompt = _build_prompt(
+    print(
+        f"Mixing {len(providers)} AI agent(s) in parallel for theme '{chosen_theme}': "
+        f"{', '.join(name for name, _ in providers)}"
+    )
+
+    candidates: list[tuple[str, str]] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(providers)) as executor:
+        futures = [
+            executor.submit(
+                _generate_from_provider,
+                provider_name,
+                call_fn,
                 chosen_theme,
                 recent_quotes,
-                feedback=feedback,
-                headlines=headlines,
-                custom_prompt=cfg_prompt,
+                past_quotes,
+                headlines,
+                cfg_prompt,
+                max_attempts,
             )
+            for provider_name, call_fn in providers
+        ]
+        for future in concurrent.futures.as_completed(futures):
             try:
-                raw_text = call_fn(prompt)
-            except urllib.error.HTTPError as exc:
-                body = exc.read().decode("utf-8", errors="ignore")[:300]
-                print(f"{provider_name} HTTP {exc.code}: {body}")
-                # Don't burn retries on auth / missing-model / bad-request errors.
-                if exc.code in (400, 401, 403, 404):
-                    break
-                feedback = f"HTTP {exc.code} error on previous attempt"
-                continue
+                result = future.result()
+                if result:
+                    candidates.append(result)
             except Exception as exc:
-                print(f"{provider_name} error on attempt {attempt}/{max_attempts}: {exc}")
-                err_str = str(exc)
-                if "404" in err_str or "401" in err_str or "403" in err_str or "NOT_FOUND" in err_str:
-                    break
-                feedback = "API error on previous attempt"
-                continue
+                print(f"Worker error: {exc}")
 
-            candidate = _clean_model_output(raw_text)
-            is_valid, reason = validate_quote(candidate, past_quotes)
-            if is_valid:
-                return candidate, chosen_theme, provider_name
-
-            print(f"Rejected draft from {provider_name} (attempt {attempt}/{max_attempts}): {reason}")
-            print(f"  Draft was: {candidate!r}")
-            feedback = reason
-
-        print(f"Provider '{provider_name}' did not return a valid quote; trying next provider...")
+    if candidates:
+        best_text, best_source = _select_best_candidate(
+            candidates, chosen_theme, cfg_prompt, providers
+        )
+        return best_text, chosen_theme, best_source
 
     print("All configured text providers failed; using fallback.json.")
     if chosen_theme == "famous quote":
