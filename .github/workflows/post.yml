@@ -61,10 +61,15 @@ jobs:
         run: python main.py
 
       - name: Commit and push updated posted.json (only when Supabase is not used)
-        if: ${{ inputs.dry_run != true && secrets.SUPABASE_URL == '' }}
+        if: ${{ inputs.dry_run != true }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: |
+          if [ -n "$SUPABASE_URL" ]; then
+            echo "Supabase is configured; skipping git commit of posted.json."
+            exit 0
+          fi
           cp posted.json docs/posted.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
