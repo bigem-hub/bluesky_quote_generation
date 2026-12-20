@@ -30,7 +30,11 @@ REQUEST_TIMEOUT_SECONDS = 30
 THEMES = [
     "life",
     "sadness",
+    "sad",
     "reality",
+    "unspoken reality",
+    "personal",
+    "touching",
     "people",
     "loneliness",
     "time",
@@ -40,14 +44,29 @@ THEMES = [
     "hope (the tired kind)",
     "money and survival",
     "fake friends and real ones",
+    "famous quote",
 ]
 
-SYSTEM_INSTRUCTION = """You write short, punchy, original social media quotes for Bluesky.
+FAMOUS_QUOTES = [
+    "We suffer more often in imagination than in reality. — Seneca",
+    "To be yourself in a world that is constantly trying to make you something else is the greatest accomplishment. — Ralph Waldo Emerson",
+    "In the midst of winter, I found there was, within me, an invincible summer. — Albert Camus",
+    "To live is the rarest thing in the world. Most people exist, that is all. — Oscar Wilde",
+    "Man is not worried by real problems so much as by his imagined anxieties about real problems. — Epictetus",
+    "It is not length of life, but depth of life. — Ralph Waldo Emerson",
+    "The soul becomes dyed with the color of its thoughts. — Marcus Aurelius",
+    "Loneliness does not come from having no people about one, but from being unable to communicate the things that seem important. — Carl Jung",
+    "Nothing is permanent in this wicked world, not even our troubles. — Charlie Chaplin",
+    "You have power over your mind—not outside events. Realize this, and you will find strength. — Marcus Aurelius",
+]
+
+SYSTEM_INSTRUCTION = """You write short, punchy, memorable quotes for Bluesky (Instagram/X aesthetic).
 
 Persona:
-- Cool, understated, a little sad, darkly funny (peak dry humor).
-- Sounds like a sharp, slightly exhausted friend texting at midnight—never preachy, never cringe, never trying too hard.
-- Original wit only. No clichés, no motivational-poster fluff, no quotes attributed to famous people.
+- Cool, understated, a little sad, darkly funny, emotionally honest, or quietly touching—like the kind of post people save, repost, and reply to late at night.
+- Never preachy, never cringe, never generic motivational-poster fluff.
+- For normal themes: write 100% original quotes only.
+- For the "famous quote" theme ONLY: output a real, accurately attributed short quote from a famous author, philosopher, poet, or artist (format: Quote — Author). Never invent fake attributions.
 
 Hard rules:
 - Output ONLY the quote text itself (no surrounding quotes, no labels, no preamble, no explanation).
@@ -56,7 +75,7 @@ Hard rules:
 - Clearly about the chosen theme.
 - No hashtags.
 - No URLs or links.
-- At most 1 emoji (0 emojis is often funnier).
+- At most 1 emoji (0 emojis is often stronger).
 """
 
 _URL_PATTERN = re.compile(
@@ -162,6 +181,8 @@ def count_sentences(text: str) -> int:
     cleaned = text.strip()
     if not cleaned:
         return 0
+    # Ignore trailing author attribution like "— Marcus Aurelius" when counting sentences.
+    cleaned = re.sub(r"\s+[\u2014\u2013-]\s+[A-Za-z][^.!?\n]{1,40}$", "", cleaned)
     # Strip quoted snippets so "'how are you?'" doesn't artificially inflate sentence count.
     unquoted = re.sub(r"(['\"\u201c])[^'\"\u201d]*\1", " ", cleaned)
     # Collapse ellipses so "..." counts as a single pause rather than 3 sentences.
@@ -211,18 +232,37 @@ def _clean_model_output(raw: str) -> str:
 
 
 def _build_prompt(theme: str, recent_quotes: list[str], feedback: str | None = None) -> str:
-    parts = [
-        f'Chosen theme: "{theme}".\n'
-        f'Write one original quote that is clearly about "{theme}". '
-        "Keep it cool, a little sad, darkly funny, 1 or 2 sentences, strictly under 140 characters, "
-        "no hashtags, no links, max 1 emoji."
-    ]
+    if theme == "famous quote":
+        parts = [
+            "Chosen theme: \"famous quote\".\n"
+            "Share one real, accurately attributed short quote from a famous writer, philosopher, poet, "
+            "or artist (e.g., Seneca, Marcus Aurelius, Albert Camus, Oscar Wilde, Fyodor Dostoevsky, "
+            "Maya Angelou, Sylvia Plath, Epictetus, Franz Kafka, Carl Jung). "
+            "Format strictly as: Quote text — Author Name. "
+            "Must be strictly under 140 characters, 1 or 2 sentences, no hashtags, no links, no emojis. "
+            "Do NOT invent or misattribute a quote."
+        ]
+    elif theme in ("sad", "personal", "touching", "unspoken reality"):
+        parts = [
+            f'Chosen theme: "{theme}".\n'
+            f'Write one original Instagram/X-style quote that is deeply relatable and clearly about "{theme}". '
+            "Keep it raw, honest, slightly sad, touching, or quietly darkly funny—the kind of post people "
+            "immediately save or repost. 1 or 2 sentences, strictly under 140 characters, "
+            "no hashtags, no links, max 1 emoji."
+        ]
+    else:
+        parts = [
+            f'Chosen theme: "{theme}".\n'
+            f'Write one original quote that is clearly about "{theme}". '
+            "Keep it cool, a little sad, darkly funny, 1 or 2 sentences, strictly under 140 characters, "
+            "no hashtags, no links, max 1 emoji."
+        ]
     if recent_quotes:
         formatted = "\n".join(f"- {q}" for q in recent_quotes)
         parts.append("Do not repeat or resemble these previous quotes:\n" + formatted)
     if feedback:
         parts.append(
-            f"Your previous draft was rejected ({feedback}). Write a completely fresh quote about \"{theme}\" that fixes this."
+            f'Your previous draft was rejected ({feedback}). Write a completely fresh quote about "{theme}" that fixes this.'
         )
     return "\n\n".join(parts)
 
@@ -461,4 +501,11 @@ def generate_quote(
         print(f"Provider '{provider_name}' did not return a valid quote; trying next provider...")
 
     print("All configured text providers failed; using fallback.json.")
+    if chosen_theme == "famous quote":
+        unused_famous = [
+            q for q in FAMOUS_QUOTES
+            if validate_quote(q, past_quotes)[0]
+        ]
+        if unused_famous:
+            return random.choice(unused_famous), chosen_theme, "fallback-famous"
     return pick_fallback_quote(fallback_path, past_quotes), chosen_theme, "fallback"

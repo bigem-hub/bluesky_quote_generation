@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import sys
 import time
 from datetime import datetime, timezone
@@ -52,6 +53,27 @@ def save_posted(path: Path, history: list[dict | str]) -> None:
 
 POST_INTERVAL_SECONDS = 10 * 60
 MAX_WAIT_SECONDS = 90
+BLUESKY_MAX_POST_LENGTH = 300
+ENGAGEMENT_PROBABILITY = 0.45
+
+ENGAGEMENT_PROMPTS = [
+    "Does this hit too close?",
+    "Be honest — relate or not?",
+    "Save this for the late nights.",
+    "Repost if you felt this.",
+    "Who else thinks about this at night?",
+    "Drop a line if this sounds like you.",
+    "Agree or disagree?",
+]
+
+
+def _format_bluesky_post(quote: str) -> str:
+    """Optionally append a short, natural reply hook for Bluesky follower engagement."""
+    if random.random() >= ENGAGEMENT_PROBABILITY:
+        return quote
+    hook = random.choice(ENGAGEMENT_PROMPTS)
+    combined = f"{quote}\n\n{hook}"
+    return combined if len(combined) <= BLUESKY_MAX_POST_LENGTH else quote
 
 
 def _wait_until_exact_slot(history: list[dict | str]) -> None:
@@ -112,7 +134,8 @@ def main() -> int:
     errors: list[str] = []
     for name, poster in active_posters:
         try:
-            poster.post(quote, image=image_bytes, image_alt=image_alt)
+            text_to_post = _format_bluesky_post(quote) if name == "bluesky" else quote
+            poster.post(text_to_post, image=image_bytes, image_alt=image_alt)
             posted_to.append(name)
         except Exception as exc:
             errors.append(f"{name}: {exc}")
