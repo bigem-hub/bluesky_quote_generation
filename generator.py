@@ -11,6 +11,7 @@ import re
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -209,13 +210,55 @@ def get_last_theme(history: Iterable[dict | str]) -> str | None:
     return None
 
 
+THEME_SHUFFLE_HOURS = 4
+
+
+def _parse_entry_timestamp(entry: dict) -> datetime | None:
+    raw = str(entry.get("timestamp") or "").strip()
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except ValueError:
+        return None
+
+
 def pick_theme(history: Iterable[dict | str], requested_theme: str | None = None) -> str:
-    """Choose a random theme while avoiding repeating the last used theme."""
+    """Keep the same theme for THEME_SHUFFLE_HOURS (4h), then shuffle to a different one."""
     if requested_theme:
         return requested_theme
-    last_theme = get_last_theme(history)
+
+    entries = [e for e in history if isinstance(e, dict)]
+    last_theme = get_last_theme(entries)
+
+    if last_theme and last_theme in THEMES:
+        # Walk backward to find when the current theme streak started.
+        streak_start: datetime | None = None
+        for entry in reversed(entries):
+            entry_theme = str(entry.get("last_theme") or entry.get("theme") or "").strip()
+            if entry_theme != last_theme:
+                break
+            ts = _parse_entry_timestamp(entry)
+            if ts is not None:
+                streak_start = ts
+
+        if streak_start is not None:
+            elapsed_hours = (datetime.now(timezone.utc) - streak_start).total_seconds() / 3600.0
+            if 0 <= elapsed_hours < THEME_SHUFFLE_HOURS:
+                remaining_min = int((THEME_SHUFFLE_HOURS - elapsed_hours) * 60)
+                print(
+                    f"Keeping theme '{last_theme}' "
+                    f"(next 4h shuffle in ~{remaining_min}m)."
+                )
+                return last_theme
+
     candidates = [t for t in THEMES if t != last_theme]
-    return random.choice(candidates if candidates else THEMES)
+    chosen = random.choice(candidates if candidates else THEMES)
+    print(f"4h shuffle -> new theme: '{chosen}' (previous: '{last_theme}').")
+    return chosen
 
 
 def count_sentences(text: str) -> int:

@@ -1191,7 +1191,10 @@
       if (!currentThemeValueEl || !cfg) return;
       const mode = ["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random";
       const imageTag = cfg.include_image === false ? "text only" : "with image";
-      let label = `Random (${ALL_THEMES.length} themes)`;
+      const activeGenre = latestGenreEl && latestGenreEl.textContent && latestGenreEl.textContent !== "—"
+        ? latestGenreEl.textContent.trim()
+        : "";
+      let label = activeGenre ? `4h: ${activeGenre}` : `Shuffle (4h)`;
       if (mode === "theme" && cfg.selected_theme) {
         label = cfg.selected_theme;
       } else if (mode === "prompt") {
