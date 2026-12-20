@@ -267,8 +267,9 @@ async def before_auto_post() -> None:
 
 
 BLUESKY_INTERVAL_SECONDS = 10 * 60
-# Start GitHub Actions ~45s early so generation finishes before the 10-minute mark.
-BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 45
+# Start GitHub Actions 90s early (runs average 40-60s) so the quote + image
+# are pre-generated and waiting to post right at the exact 10-minute mark.
+BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 90
 
 
 def _seconds_since_last_post(repo: str) -> float | None:

@@ -46,7 +46,7 @@ def save_posted(path: Path, history: list[dict | str]) -> None:
 
 
 POST_INTERVAL_SECONDS = 10 * 60
-MAX_WAIT_SECONDS = 90
+MAX_WAIT_SECONDS = 120
 BLUESKY_MAX_POST_LENGTH = 300
 ENGAGEMENT_PROBABILITY = 0.45
 
