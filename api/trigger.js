@@ -13,8 +13,9 @@ module.exports = async (req, res) => {
     return res.status(401).json({ error: "Session expired. Please sign in again." });
   }
 
-  // Try GITHUB_CONTENT_TOKEN first, then GITHUB_TOKEN, deduplicating identical values.
+  // Try GITHUB_ACTION_TOKEN first, then GITHUB_CONTENT_TOKEN, then GITHUB_TOKEN.
   const candidates = [
+    ["GITHUB_ACTION_TOKEN", (process.env.GITHUB_ACTION_TOKEN || "").trim()],
     ["GITHUB_CONTENT_TOKEN", (process.env.GITHUB_CONTENT_TOKEN || "").trim()],
     ["GITHUB_TOKEN", (process.env.GITHUB_TOKEN || "").trim()],
   ].filter(([, val]) => Boolean(val));
@@ -28,7 +29,7 @@ module.exports = async (req, res) => {
 
   if (!tokens.length) {
     return res.status(503).json({
-      error: "Set GITHUB_CONTENT_TOKEN (or GITHUB_TOKEN) with Actions: Read & write in Vercel/Netlify.",
+      error: "Set GITHUB_ACTION_TOKEN (Actions: Read & write) in Vercel/Netlify env vars.",
     });
   }
 
