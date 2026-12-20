@@ -99,17 +99,23 @@ def _wait_until_exact_slot(history: list[dict | str]) -> None:
         time.sleep(wait_seconds)
 
 
-def _should_skip_schedule_run(history: list[dict | str]) -> bool:
-    """Skip redundant GitHub cron runs if a Bluesky post already landed within the last 9 minutes."""
-    if os.environ.get("GITHUB_EVENT_NAME", "").strip() != "schedule":
+def should_skip_run(history: list[dict | str]) -> bool:
+    """Skip redundant runs (GitHub cron, dispatches, bot trigger) posted too recently.
+
+    Applies to EVERY trigger event, not just `schedule`, so overlapping triggers
+    (offset cron + Discord dispatcher + Post Now button) can never double-post.
+    Set FORCE_POST=true to bypass the gate entirely.
+    """
+    if os.environ.get("FORCE_POST", "").strip().lower() in {"1", "true", "yes"}:
         return False
     last_dt = _latest_bluesky_dt(history)
     if last_dt is None:
         return False
     elapsed = (datetime.now(timezone.utc) - last_dt).total_seconds()
     if 0 <= elapsed < (POST_INTERVAL_SECONDS - 60):
+        event = os.environ.get("GITHUB_EVENT_NAME", "").strip() or "manual"
         print(
-            f"Skipping duplicate schedule run: last Bluesky post was {int(elapsed)}s ago "
+            f"Skipping redundant {event} run: last Bluesky post was {int(elapsed)}s ago "
             f"(waiting for {POST_INTERVAL_SECONDS}s interval)."
         )
         return True
@@ -120,7 +126,7 @@ def main() -> int:
     dry_run = is_dry_run()
     history = load_posted(POSTED_PATH)
 
-    if not dry_run and _should_skip_schedule_run(history):
+    if not dry_run and should_skip_run(history):
         return 0
 
     quote, theme, source = generate_quote(history, FALLBACK_PATH)

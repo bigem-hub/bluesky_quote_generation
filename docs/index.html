@@ -1674,6 +1674,41 @@
     let lastPollMs = 0;
     let isPolling = false;
 
+    // Self-healing watchdog: if the bot goes 12+ minutes overdue while this
+    // page is open, re-trigger the GitHub workflow automatically. Rate-limited
+    // via localStorage so multiple tabs can't spam triggers; main.py's dedupe
+    // gate (and the workflow concurrency group) make a redundant trigger safe.
+    const WATCHDOG_OVERDUE_MS = 12 * 60 * 1000;
+    const WATCHDOG_RETRY_MS = 15 * 60 * 1000;
+    let watchdogBusy = false;
+
+    async function watchdogCheck(nowMs) {
+      if (watchdogBusy || !lastPostTimestamp) return;
+      if (nowMs - lastPostTimestamp < WATCHDOG_OVERDUE_MS) return;
+      let lastAttempt = 0;
+      try {
+        lastAttempt = Number(localStorage.getItem("hw_watchdog_last") || 0) || 0;
+      } catch (_) {}
+      if (nowMs - lastAttempt < WATCHDOG_RETRY_MS) return;
+      watchdogBusy = true;
+      try {
+        try { localStorage.setItem("hw_watchdog_last", String(nowMs)); } catch (_) {}
+        const res = await fetch("/api/trigger", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (res.ok) {
+          postNowStatusEl.textContent = "Auto-retriggered the delayed post…";
+          postNowStatusEl.className = "studio-status ok";
+        }
+      } catch (_) {
+        // Network/401: cooldown already recorded; next attempt in 15 min.
+      } finally {
+        watchdogBusy = false;
+      }
+    }
+
     function tick() {
       const now = new Date();
       const nowMs = now.getTime();
@@ -1693,6 +1728,9 @@
           statusLabelEl.textContent = overdueSec < 120 ? "Waiting for post" : "Delayed · tap Post Now";
         }
         ringEl.style.strokeDashoffset = "0";
+        if (overdueSec >= 720) {
+          watchdogCheck(nowMs).catch(() => {});
+        }
       } else {
         const remainingMs = Math.max(0, nextMs - nowMs);
         const totalSec = Math.ceil(remainingMs / 1000);
@@ -2287,7 +2325,11 @@
       postNowStatusEl.textContent = "Triggering Bluesky post…";
       postNowStatusEl.className = "studio-status";
       try {
-        const res = await fetch("/api/trigger", { method: "POST" });
+        const res = await fetch("/api/trigger", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ force: true }),
+        });
         const data = await res.json().catch(() => ({}));
         if (res.status === 401) {
           showAuth("Session expired. Enter your 6-digit code.");

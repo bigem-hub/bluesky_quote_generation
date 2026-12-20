@@ -271,9 +271,17 @@ async def before_auto_post() -> None:
 
 
 BLUESKY_INTERVAL_SECONDS = 10 * 60
-# Start GitHub Actions 90s early (runs average 40-60s) so the quote + image
+# Start GitHub Actions 60s early (runs average 40-60s) so the quote + image
 # are pre-generated and waiting to post right at the exact 10-minute mark.
-BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 90
+# Must stay >= main.should_skip_run's 60s dedupe margin: dispatching at
+# 10min-60s means the run reaches main.py at >= 540s elapsed and passes the
+# dedupe gate (a 90s lead would race it and get skipped).
+BLUESKY_PRE_TRIGGER_LEAD_SECONDS = 60
+
+# Consecutive failed "last post" checks before we dispatch blindly instead of
+# skipping forever. main.py's dedupe gate makes a blind dispatch safe.
+BLUESKY_MAX_CHECK_FAILURES = 3
+_check_failure_streak = 0
 
 
 def _seconds_since_last_post(repo: str) -> float | None:
@@ -369,6 +377,7 @@ def _get_github_token() -> str:
 
 def _trigger_github_bluesky_workflow() -> str:
     """Trigger post.yml in exact sync with the latest Bluesky post (+10 min)."""
+    global _check_failure_streak
     token_candidates = _get_github_token_candidates()
     gh_token = token_candidates[0][1] if token_candidates else ""
     repo = os.environ.get("GITHUB_REPO", "bigem-hub/bluesky_quote_generation").strip()
@@ -377,22 +386,36 @@ def _trigger_github_bluesky_workflow() -> str:
         # 1. Never overlap an active run or trigger right after another run started.
         run_elapsed = _seconds_since_last_workflow_run(repo, gh_token)
         if run_elapsed is not None and run_elapsed < 120:
+            _check_failure_streak = 0
             return f"SKIP (active/recent run {int(run_elapsed)}s ago)"
 
-        # 2. Match docs/index.html (last post + 10 min), starting 90s early so the
+        # 2. Match docs/index.html (last post + 10 min), starting 60s early so the
         #    quote + image are ready and post right when the timer hits 00:00.
         post_elapsed = _seconds_since_last_post(repo)
         trigger_at = BLUESKY_INTERVAL_SECONDS - BLUESKY_PRE_TRIGGER_LEAD_SECONDS
         if post_elapsed is not None:
             if post_elapsed < trigger_at:
                 remaining = int(trigger_at - post_elapsed)
+                _check_failure_streak = 0
                 return f"SKIP (last post {int(post_elapsed)}s ago, pre-trigger in {remaining}s)"
         elif run_elapsed is not None and run_elapsed < trigger_at:
             remaining = int(trigger_at - run_elapsed)
+            _check_failure_streak = 0
             return f"SKIP (last run {int(run_elapsed)}s ago, pre-trigger in {remaining}s)"
+        _check_failure_streak = 0
     except Exception as exc:
+        # Self-heal: never skip forever. After 3 consecutive failed checks the
+        # timestamps are unknowable, so dispatch blindly — main.py's dedupe
+        # gate (should_skip_run) is the safety net against double-posting.
+        _check_failure_streak += 1
         print(f"Could not check last post/run time ({exc}); skipping to avoid double-post.")
-        return "SKIP (check failed)"
+        if _check_failure_streak < BLUESKY_MAX_CHECK_FAILURES:
+            return "SKIP (check failed)"
+        print(
+            f"Check failed {_check_failure_streak}x in a row — dispatching blindly "
+            "(main.py dedupe gate will skip if a post is still fresh)."
+        )
+        _check_failure_streak = 0
 
     url = f"https://api.github.com/repos/{repo}/actions/workflows/post.yml/dispatches"
     payload = json.dumps({"ref": "main"}).encode("utf-8")

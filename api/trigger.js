@@ -33,6 +33,16 @@ module.exports = async (req, res) => {
     });
   }
 
+  let body = req.body;
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  const force = Boolean(body && (body.force === true || body.force === "true"));
+
   const url = `https://api.github.com/repos/${REPO}/actions/workflows/post.yml/dispatches`;
   const errors = [];
 
@@ -47,7 +57,10 @@ module.exports = async (req, res) => {
           "Content-Type": "application/json",
           "User-Agent": "hollow-wisdom-dashboard/1.0",
         },
-        body: JSON.stringify({ ref: "main" }),
+        // force=true bypasses main.py's 10-minute dedupe gate (Post Now button).
+        body: JSON.stringify(
+          force ? { ref: "main", inputs: { force: true } } : { ref: "main" }
+        ),
       });
 
       if (ghRes.ok) {

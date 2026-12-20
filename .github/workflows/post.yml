@@ -2,12 +2,20 @@ name: Bluesky Quote Bot
 
 on:
   schedule:
-    # Runs every 10 minutes (24/7)
+    # Two offset crons (:00 and :04 every 10 min) so GitHub's scheduler can
+    # never silently skip a whole slot — whichever one fires, the due-gate below
+    # ensures at most one actual post per 10-minute interval.
     - cron: "*/10 * * * *"
+    - cron: "4-59/10 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
         description: "Print the quote without posting or updating posted.json"
+        required: false
+        type: boolean
+        default: false
+      force:
+        description: "Bypass the 10-minute dedupe gate and post immediately"
         required: false
         type: boolean
         default: false
@@ -28,16 +36,33 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Cheap stdlib-only gate: exit early (before Python setup + pip install)
+      # when a post already landed within the last 9 minutes.
+      - name: Check if a post is due
+        id: due
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FORCE_POST: ${{ inputs.force == true && 'true' || 'false' }}
+        run: |
+          due=$(python3 scripts/post_due.py | tail -n 1 || true)
+          # Anything other than an explicit "false" means "post" (never stall).
+          [ "$due" = "false" ] || due=true
+          echo "due=$due" >> "$GITHUB_OUTPUT"
+
       - name: Set up Python 3.12
+        if: ${{ steps.due.outputs.due == 'true' }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: "pip"
 
       - name: Install dependencies
+        if: ${{ steps.due.outputs.due == 'true' }}
         run: pip install -r requirements.txt
 
       - name: Generate and post quote
+        if: ${{ steps.due.outputs.due == 'true' }}
         env:
           BSKY_HANDLE: ${{ secrets.BSKY_HANDLE }}
           BSKY_APP_PASSWORD: ${{ secrets.BSKY_APP_PASSWORD }}
@@ -58,10 +83,11 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+          FORCE_POST: ${{ inputs.force == true && 'true' || 'false' }}
         run: python main.py
 
       - name: Commit and push updated posted.json (only when Supabase is not used)
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ steps.due.outputs.due == 'true' && inputs.dry_run != true }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
