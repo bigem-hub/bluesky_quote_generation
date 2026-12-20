@@ -636,6 +636,95 @@
       border-color: rgba(255, 255, 255, 0.22);
     }
 
+    /* Discover Card */
+    .discover-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .discover-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .actor-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .actor-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .actor-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .actor-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .actor-name {
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .actor-handle {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .actor-link {
+      flex-shrink: 0;
+      text-decoration: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .actor-link:hover {
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
     /* Footer */
     .footer {
       display: flex;
@@ -787,6 +876,37 @@
       <div class="studio-actions">
         <span class="studio-status" id="studioStatus">Ready for next post</span>
         <button class="save-btn" id="saveConfigBtn" type="button">Save &amp; Apply</button>
+      </div>
+    </section>
+
+    <section class="studio-card" aria-label="Discover Bluesky accounts to follow">
+      <div class="studio-header">
+        <span>Discover Accounts</span>
+        <span>bluesky</span>
+      </div>
+
+      <div class="discover-row">
+        <input
+          type="text"
+          id="discoverQuery"
+          class="studio-input"
+          value="quotes"
+          placeholder="Search niche (e.g. quotes, poetry, tech)…"
+          aria-label="Search Bluesky accounts"
+        />
+        <button class="save-btn" id="discoverBtn" type="button">Find</button>
+      </div>
+
+      <div class="preset-row">
+        <button class="preset-chip discover-chip" type="button" data-q="quotes">Quotes</button>
+        <button class="preset-chip discover-chip" type="button" data-q="poetry">Poetry</button>
+        <button class="preset-chip discover-chip" type="button" data-q="overthinking">Overthinking</button>
+        <button class="preset-chip discover-chip" type="button" data-q="tech news">Tech</button>
+        <button class="preset-chip discover-chip" type="button" data-q="coding">Coding</button>
+      </div>
+
+      <div class="discover-list" id="discoverList">
+        <span class="studio-status" id="discoverStatus">Tap Find to browse active accounts to follow safely.</span>
       </div>
     </section>
 
@@ -1279,6 +1399,108 @@
       } finally {
         saveConfigBtn.disabled = false;
       }
+    });
+
+    // --- Discover Accounts panel (read-only Bluesky search via /api/discover) ---
+    const discoverQueryEl = document.getElementById("discoverQuery");
+    const discoverBtn = document.getElementById("discoverBtn");
+    const discoverListEl = document.getElementById("discoverList");
+
+    function renderDiscoverMessage(msg, kind = "") {
+      discoverListEl.innerHTML = "";
+      const span = document.createElement("span");
+      span.className = "studio-status" + (kind ? ` ${kind}` : "");
+      span.textContent = msg;
+      discoverListEl.appendChild(span);
+    }
+
+    function renderDiscoverActors(actors) {
+      discoverListEl.innerHTML = "";
+      if (!actors.length) {
+        renderDiscoverMessage("No matching accounts found.");
+        return;
+      }
+      actors.forEach((actor) => {
+        const row = document.createElement("div");
+        row.className = "actor-item";
+
+        const left = document.createElement("div");
+        left.className = "actor-left";
+
+        if (actor.avatar) {
+          const img = document.createElement("img");
+          img.className = "actor-avatar";
+          img.src = actor.avatar;
+          img.alt = "";
+          img.loading = "lazy";
+          left.appendChild(img);
+        } else {
+          const fallback = document.createElement("div");
+          fallback.className = "actor-avatar";
+          fallback.textContent = (actor.displayName || actor.handle || "?").slice(0, 1).toUpperCase();
+          left.appendChild(fallback);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "actor-meta";
+
+        const name = document.createElement("div");
+        name.className = "actor-name";
+        name.textContent = actor.displayName || actor.handle;
+
+        const handle = document.createElement("div");
+        handle.className = "actor-handle";
+        handle.textContent = `@${actor.handle}`;
+
+        meta.appendChild(name);
+        meta.appendChild(handle);
+        left.appendChild(meta);
+
+        const link = document.createElement("a");
+        link.className = "actor-link";
+        link.href = actor.profileUrl || `https://bsky.app/profile/${encodeURIComponent(actor.handle)}`;
+        link.target = "_blank";
+        link.rel = "noreferrer";
+        link.textContent = "Follow ↗";
+
+        row.appendChild(left);
+        row.appendChild(link);
+        discoverListEl.appendChild(row);
+      });
+    }
+
+    async function runDiscover(queryOverride) {
+      const q = (queryOverride !== undefined ? queryOverride : discoverQueryEl.value).trim() || "quotes";
+      discoverQueryEl.value = q;
+      discoverBtn.disabled = true;
+      renderDiscoverMessage(`Searching “${q}”…`);
+      try {
+        const res = await fetch(`/api/discover?q=${encodeURIComponent(q)}&limit=6`, {
+          cache: "no-store"
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          showAuth("Session expired. Enter your 6-digit code.");
+          return;
+        }
+        if (!res.ok) {
+          renderDiscoverMessage(data.error || "Search failed.", "err");
+          return;
+        }
+        renderDiscoverActors(Array.isArray(data.actors) ? data.actors : []);
+      } catch (err) {
+        renderDiscoverMessage(err.message || "Search failed.", "err");
+      } finally {
+        discoverBtn.disabled = false;
+      }
+    }
+
+    discoverBtn.addEventListener("click", () => runDiscover());
+    discoverQueryEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") runDiscover();
+    });
+    document.querySelectorAll(".discover-chip").forEach((chip) => {
+      chip.addEventListener("click", () => runDiscover(chip.dataset.q));
     });
 
     checkSession();
