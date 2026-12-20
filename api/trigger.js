@@ -13,39 +13,63 @@ module.exports = async (req, res) => {
     return res.status(401).json({ error: "Session expired. Please sign in again." });
   }
 
-  const token = (process.env.GITHUB_TOKEN || process.env.GITHUB_CONTENT_TOKEN || "").trim();
-  if (!token) {
+  // Try GITHUB_CONTENT_TOKEN first, then GITHUB_TOKEN, deduplicating identical values.
+  const candidates = [
+    ["GITHUB_CONTENT_TOKEN", (process.env.GITHUB_CONTENT_TOKEN || "").trim()],
+    ["GITHUB_TOKEN", (process.env.GITHUB_TOKEN || "").trim()],
+  ].filter(([, val]) => Boolean(val));
+
+  const seen = new Set();
+  const tokens = candidates.filter(([, val]) => {
+    if (seen.has(val)) return false;
+    seen.add(val);
+    return true;
+  });
+
+  if (!tokens.length) {
     return res.status(503).json({
-      error: "Set GITHUB_TOKEN (Actions: Read & write) in Netlify/Vercel env vars.",
+      error: "Set GITHUB_CONTENT_TOKEN (or GITHUB_TOKEN) with Actions: Read & write in Vercel/Netlify.",
     });
   }
 
   const url = `https://api.github.com/repos/${REPO}/actions/workflows/post.yml/dispatches`;
-  try {
-    const ghRes = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "Content-Type": "application/json",
-        "User-Agent": "hollow-wisdom-dashboard/1.0",
-      },
-      body: JSON.stringify({ ref: "main" }),
-    });
+  const errors = [];
 
-    if (!ghRes.ok) {
-      const errText = await ghRes.text();
-      return res.status(ghRes.status === 403 ? 403 : 502).json({
-        error:
-          ghRes.status === 403
-            ? "Token needs Actions: Read & write permission to trigger Post Now."
-            : `GitHub dispatch HTTP ${ghRes.status}: ${errText.slice(0, 140)}`,
+  for (const [envName, token] of tokens) {
+    try {
+      const ghRes = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: "application/vnd.github+json",
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Content-Type": "application/json",
+          "User-Agent": "hollow-wisdom-dashboard/1.0",
+        },
+        body: JSON.stringify({ ref: "main" }),
       });
-    }
 
-    return res.status(200).json({ ok: true, message: "Triggered! Posting to Bluesky in ~30s." });
-  } catch (err) {
-    return res.status(502).json({ error: err.message || "Failed to trigger workflow." });
+      if (ghRes.ok) {
+        return res.status(200).json({
+          ok: true,
+          message: "Triggered! Posting to Bluesky in ~30s.",
+          used: envName,
+        });
+      }
+
+      const errText = await ghRes.text();
+      let detail = errText.slice(0, 140);
+      try {
+        const parsed = JSON.parse(errText);
+        if (parsed && parsed.message) detail = parsed.message;
+      } catch (_) {}
+      errors.push(`${envName} HTTP ${ghRes.status}: ${detail}`);
+    } catch (err) {
+      errors.push(`${envName}: ${err.message || "request failed"}`);
+    }
   }
+
+  return res.status(403).json({
+    error: errors.join(" | "),
+  });
 };
