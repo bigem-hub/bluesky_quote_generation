@@ -83,3 +83,48 @@ class BlueskyPoster:
         raise RuntimeError(
             f"Failed to post to Bluesky after {self.max_retries} attempts. Last error: {last_error}"
         ) from last_error
+
+    def engage_with_interactions(self, max_likes: int = 10) -> int:
+        """Safely engage with people who already replied to or mentioned this bot.
+
+        Likes recent unread replies/mentions to welcome real followers organically
+        without spamming strangers or mass-following accounts.
+        """
+        if not self.is_configured():
+            return 0
+        try:
+            client = Client()
+            client.login(self.handle, self.app_password)
+            resp = client.app.bsky.notification.list_notifications({"limit": 30})
+            notifications = getattr(resp, "notifications", None) or []
+
+            liked = 0
+            for notif in notifications:
+                if liked >= max_likes:
+                    break
+                if getattr(notif, "is_read", False):
+                    continue
+                reason = getattr(notif, "reason", "")
+                if reason not in ("reply", "mention", "quote"):
+                    continue
+                uri = getattr(notif, "uri", "")
+                cid = getattr(notif, "cid", "")
+                if not uri or not cid:
+                    continue
+                try:
+                    client.like(uri=uri, cid=cid)
+                    liked += 1
+                except Exception as exc:
+                    print(f"Skipping like for {uri}: {exc}")
+
+            if notifications:
+                seen_at = getattr(notifications[0], "indexed_at", None)
+                if seen_at:
+                    client.app.bsky.notification.update_seen({"seen_at": seen_at})
+
+            if liked:
+                print(f"Organic engagement: liked {liked} recent reply/mention(s).")
+            return liked
+        except Exception as exc:
+            print(f"Organic engagement skipped: {exc}")
+            return 0

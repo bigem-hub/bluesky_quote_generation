@@ -135,6 +135,8 @@ def main() -> int:
         try:
             text_to_post = _format_bluesky_post(quote) if name == "bluesky" else quote
             poster.post(text_to_post, image=image_bytes, image_alt=image_alt)
+            if name == "bluesky" and hasattr(poster, "engage_with_interactions"):
+                poster.engage_with_interactions(max_likes=10)
             posted_to.append(name)
         except Exception as exc:
             errors.append(f"{name}: {exc}")
