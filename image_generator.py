@@ -9,6 +9,7 @@ import os
 import random
 import textwrap
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from google import genai
@@ -299,6 +300,64 @@ def overlay_quote_on_image(image_bytes: bytes, quote: str, genre: str) -> bytes:
     return out.getvalue()
 
 
+def _generate_with_pollinations(prompt: str) -> bytes:
+    """Free, no-API-key fallback image provider using Pollinations."""
+    encoded = urllib.parse.quote(prompt[:600], safe="")
+    seed = random.randint(1, 999999)
+    url = f"https://image.pollinations.ai/prompt/{encoded}?width=1024&height=1024&nologo=true&seed={seed}"
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "bluesky-quotes-bot/1.0", "Accept": "image/jpeg,image/png"},
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
+        raw = resp.read()
+    if not raw:
+        raise RuntimeError("Pollinations returned empty image response")
+    return raw
+
+
+def _render_minimal_card(quote: str, genre: str) -> bytes:
+    """Create a sleek dark minimalist typography card when all AI image APIs are unavailable."""
+    size = 1080
+    img = Image.new("RGB", (size, size), (10, 12, 18))
+    draw = ImageDraw.Draw(img)
+
+    # Subtle layered vignette frame
+    draw.rectangle([(56, 56), (size - 56, size - 56)], outline=(255, 255, 255), width=2)
+    draw.rectangle([(66, 66), (size - 66, size - 66)], outline=(65, 72, 90), width=1)
+
+    header_font = _load_font(26)
+    quote_font = _load_font(56)
+    footer_font = _load_font(24)
+
+    header = "HOLLOW WISDOM"
+    hb = draw.textbbox((0, 0), header, font=header_font)
+    draw.text(((size - (hb[2] - hb[0])) // 2, 150), header, font=header_font, fill=(140, 150, 170))
+
+    lines = textwrap.wrap(quote, width=26)
+    wrapped = "\n".join(lines)
+    qb = draw.multiline_textbbox((0, 0), wrapped, font=quote_font, spacing=18, align="center")
+    qw = qb[2] - qb[0]
+    qh = qb[3] - qb[1]
+    draw.multiline_text(
+        ((size - qw) // 2, (size - qh) // 2 - 10),
+        wrapped,
+        font=quote_font,
+        fill=(243, 244, 246),
+        spacing=18,
+        align="center",
+    )
+
+    label = genre.split("(", 1)[0].strip().upper()
+    lb = draw.textbbox((0, 0), label, font=footer_font)
+    draw.text(((size - (lb[2] - lb[0])) // 2, size - 165), label, font=footer_font, fill=(110, 231, 183))
+
+    out = io.BytesIO()
+    img.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
 def generate_image(
     quote: str,
     genre: str,
@@ -308,8 +367,8 @@ def generate_image(
     """Generate and fact-check an accompanying image for the quote.
 
     Returns (image_bytes_or_none, provider_name_or_none, alt_text, has_quote_overlay).
-    Never raises if all providers fail — returns (None, None, alt_text, False) so the
-    bot can still post the quote as text-only rather than gibberish.
+    Falls back to Pollinations and then a clean minimalist quote card so posts
+    always include a crisp picture when include_image is enabled.
     """
     if overlay_quote is None:
         overlay_quote = random.random() < QUOTE_OVERLAY_PROBABILITY
@@ -323,12 +382,7 @@ def generate_image(
         providers.append(("cloudflare", _generate_with_cloudflare))
     if os.environ.get("HF_TOKEN", "").strip():
         providers.append(("huggingface", _generate_with_huggingface))
-    if os.environ.get("GEMINI_API_KEY", "").strip():
-        providers.append(("gemini", _generate_with_gemini))
-
-    if not providers:
-        print("No image generation API keys configured; posting text-only.")
-        return None, None, alt_text, False
+    providers.append(("pollinations", _generate_with_pollinations))
 
     for name, fn in providers:
         for attempt in range(1, MAX_IMAGE_ATTEMPTS_PER_PROVIDER + 1):
@@ -341,7 +395,7 @@ def generate_image(
             except urllib.error.HTTPError as exc:
                 body = exc.read().decode("utf-8", errors="ignore")[:300]
                 print(f"Image provider '{name}' HTTP {exc.code}: {body}")
-                if exc.code in (400, 401, 403, 404):
+                if exc.code in (400, 401, 402, 403, 404, 410, 429):
                     break
                 continue
             except Exception as exc:
@@ -358,5 +412,5 @@ def generate_image(
 
             print(f"Image fact-check FAILED ({name}, attempt {attempt}): {reason}")
 
-    print("No image passed fact-checking; posting text-only instead of gibberish.")
-    return None, None, alt_text, False
+    print("All AI image providers unavailable; rendering clean minimalist quote card.")
+    return _render_minimal_card(quote, genre), "card", f"Quote card: {quote}"[:950], True
