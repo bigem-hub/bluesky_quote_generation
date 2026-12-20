@@ -416,6 +416,106 @@
 
     .hidden { display: none !important; }
 
+    /* Auth Gate */
+    .auth-screen {
+      width: 100%;
+      max-width: 360px;
+      padding: 40px 28px 32px;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      background: var(--surface);
+      backdrop-filter: blur(18px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      text-align: center;
+    }
+
+    .auth-title {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 28px;
+      font-weight: 400;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .auth-sub {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .pin-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      color: var(--text);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: 0.42em;
+      text-align: center;
+      padding: 14px 12px 14px 22px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .pin-input:focus {
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    .auth-btn {
+      width: 100%;
+      appearance: none;
+      border: none;
+      background: var(--text);
+      color: #08090c;
+      font-family: "Inter", sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 12px 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .auth-btn:hover { opacity: 0.9; }
+    .auth-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .auth-error {
+      min-height: 16px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #fca5a5;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lock-btn {
+      appearance: none;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .lock-btn:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
     /* Footer */
     .footer {
       display: flex;
@@ -445,13 +545,39 @@
   </style>
 </head>
 <body>
-  <main class="shell">
+  <section id="authScreen" class="auth-screen" aria-label="Authentication">
+    <div class="brand">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Hollow Wisdom</span>
+    </div>
+    <div>
+      <h1 class="auth-title">Enter Access Code</h1>
+      <p class="auth-sub">6-digit code unlocks the timer &amp; Prompt Studio.<br />Your GitHub token is applied automatically.</p>
+    </div>
+    <input
+      type="password"
+      inputmode="numeric"
+      maxlength="6"
+      id="pinInput"
+      class="pin-input"
+      placeholder="••••••"
+      autocomplete="one-time-code"
+      aria-label="6-digit access code"
+    />
+    <button type="button" id="unlockBtn" class="auth-btn">Unlock</button>
+    <div id="authError" class="auth-error"></div>
+  </section>
+
+  <main id="appShell" class="shell hidden">
     <header class="header">
       <div class="brand">
         <span class="dot" aria-hidden="true"></span>
         <span>Hollow Wisdom</span>
       </div>
-      <div class="interval-pill">EVERY 10 MIN</div>
+      <div class="header-right">
+        <div class="interval-pill">EVERY 10 MIN</div>
+        <button type="button" id="lockBtn" class="lock-btn">Lock</button>
+      </div>
     </header>
 
     <section class="timer-card" aria-label="Next Bluesky post countdown">
@@ -526,21 +652,6 @@
         <span class="studio-status" id="studioStatus">Ready for next post</span>
         <button class="save-btn" id="saveConfigBtn" type="button">Save &amp; Apply</button>
       </div>
-
-      <details class="token-box" id="tokenDetails">
-        <summary>GitHub token (stored locally in this browser)</summary>
-        <div class="token-row">
-          <input
-            type="password"
-            id="ghTokenInput"
-            class="studio-input"
-            placeholder="github_pat_... (Contents: Read & write)"
-            autocomplete="off"
-          />
-          <button class="mini-btn" id="saveTokenBtn" type="button">Save</button>
-          <button class="mini-btn" id="clearTokenBtn" type="button">Clear</button>
-        </div>
-      </details>
     </section>
 
     <footer class="footer">
@@ -690,13 +801,106 @@
       }
     }
 
-    tick();
-    loadPosted();
-    setInterval(tick, 1000);
+    // --- Auth Gate (6-digit PIN verified via Vercel /api/auth) ---
+    const authScreenEl = document.getElementById("authScreen");
+    const appShellEl = document.getElementById("appShell");
+    const pinInputEl = document.getElementById("pinInput");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const lockBtn = document.getElementById("lockBtn");
+    const authErrorEl = document.getElementById("authError");
 
-    // --- Prompt Studio (writes bot_config.json + docs/bot_config.json via GitHub API) ---
+    let timerStarted = false;
+
+    function showApp() {
+      authScreenEl.classList.add("hidden");
+      appShellEl.classList.remove("hidden");
+      authErrorEl.textContent = "";
+      if (!timerStarted) {
+        timerStarted = true;
+        tick();
+        loadPosted();
+        loadBotConfig();
+        setInterval(tick, 1000);
+      }
+    }
+
+    function showAuth(message = "") {
+      appShellEl.classList.add("hidden");
+      authScreenEl.classList.remove("hidden");
+      pinInputEl.value = "";
+      authErrorEl.textContent = message;
+      setTimeout(() => pinInputEl.focus(), 50);
+    }
+
+    async function checkSession() {
+      try {
+        const res = await fetch("/api/auth", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.authenticated) {
+            showApp();
+            if (!data.tokenReady) {
+              setStudioStatus("Add GITHUB_CONTENT_TOKEN in Vercel env", "err");
+            }
+            return;
+          }
+        } else if (res.status === 503) {
+          const data = await res.json().catch(() => ({}));
+          showAuth(data.error || "ACCESS_PIN not configured on server.");
+          return;
+        }
+      } catch (_) {}
+      showAuth();
+    }
+
+    async function submitPin() {
+      const pin = pinInputEl.value.replace(/\D/g, "").slice(0, 6);
+      pinInputEl.value = pin;
+      if (pin.length !== 6) {
+        authErrorEl.textContent = "Enter all 6 digits.";
+        return;
+      }
+
+      unlockBtn.disabled = true;
+      authErrorEl.textContent = "";
+      try {
+        const res = await fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          authErrorEl.textContent = data.error || "Incorrect 6-digit code.";
+          pinInputEl.select();
+          return;
+        }
+        showApp();
+        if (!data.tokenReady) {
+          setStudioStatus("Add GITHUB_CONTENT_TOKEN in Vercel env", "err");
+        }
+      } catch (_) {
+        authErrorEl.textContent = "Could not reach auth server.";
+      } finally {
+        unlockBtn.disabled = false;
+      }
+    }
+
+    unlockBtn.addEventListener("click", submitPin);
+    pinInputEl.addEventListener("input", () => {
+      pinInputEl.value = pinInputEl.value.replace(/\D/g, "").slice(0, 6);
+      if (pinInputEl.value.length === 6) submitPin();
+    });
+    pinInputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") submitPin();
+    });
+    lockBtn.addEventListener("click", async () => {
+      await fetch("/api/auth", { method: "DELETE" }).catch(() => {});
+      showAuth("Locked.");
+    });
+
+    // --- Prompt Studio (auto-uses server-side GITHUB_CONTENT_TOKEN via /api/config) ---
     const REPO = "bigem-hub/bluesky_quote_generation";
-    const TOKEN_STORAGE_KEY = "hollow_wisdom_gh_token";
     const ALL_THEMES = [
       "life",
       "sadness",
@@ -729,10 +933,6 @@
     const activeModeLabelEl = document.getElementById("activeModeLabel");
     const studioStatusEl = document.getElementById("studioStatus");
     const saveConfigBtn = document.getElementById("saveConfigBtn");
-    const ghTokenInput = document.getElementById("ghTokenInput");
-    const saveTokenBtn = document.getElementById("saveTokenBtn");
-    const clearTokenBtn = document.getElementById("clearTokenBtn");
-    const tokenDetails = document.getElementById("tokenDetails");
 
     let currentMode = "random";
 
@@ -775,28 +975,6 @@
       });
     });
 
-    const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY) || "";
-    if (savedToken) {
-      ghTokenInput.value = savedToken;
-    }
-
-    saveTokenBtn.addEventListener("click", () => {
-      const val = ghTokenInput.value.trim();
-      if (!val) {
-        setStudioStatus("Paste a token first", "err");
-        return;
-      }
-      localStorage.setItem(TOKEN_STORAGE_KEY, val);
-      tokenDetails.open = false;
-      setStudioStatus("Token saved locally", "ok");
-    });
-
-    clearTokenBtn.addEventListener("click", () => {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      ghTokenInput.value = "";
-      setStudioStatus("Token cleared");
-    });
-
     async function loadBotConfig() {
       const sources = [
         `https://raw.githubusercontent.com/${REPO}/main/bot_config.json?t=${Date.now()}`,
@@ -817,44 +995,11 @@
       }
     }
 
-    async function commitFile(path, contentStr, message, token) {
-      const apiUrl = `https://api.github.com/repos/${REPO}/contents/${path}`;
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json"
-      };
-      let sha = undefined;
-      const getRes = await fetch(apiUrl, { headers });
-      if (getRes.ok) {
-        const existing = await getRes.json();
-        sha = existing.sha;
-      }
-      const b64 = btoa(unescape(encodeURIComponent(contentStr)));
-      const putRes = await fetch(apiUrl, {
-        method: "PUT",
-        headers,
-        body: JSON.stringify({ message, content: b64, sha, branch: "main" })
-      });
-      if (!putRes.ok) {
-        const errText = await putRes.text();
-        throw new Error(`HTTP ${putRes.status}: ${errText.slice(0, 140)}`);
-      }
-    }
-
     saveConfigBtn.addEventListener("click", async () => {
-      const token = (ghTokenInput.value.trim() || localStorage.getItem(TOKEN_STORAGE_KEY) || "").trim();
-      if (!token) {
-        tokenDetails.open = true;
-        setStudioStatus("Add GitHub token below first", "err");
-        return;
-      }
-
       const config = {
         mode: currentMode,
         selected_theme: currentMode === "theme" ? themeSelectEl.value : "",
-        custom_prompt: customPromptEl.value.trim(),
-        updated_at: new Date().toISOString()
+        custom_prompt: customPromptEl.value.trim()
       };
 
       if (config.mode === "prompt" && !config.custom_prompt) {
@@ -862,14 +1007,24 @@
         return;
       }
 
-      const jsonStr = JSON.stringify(config, null, 2) + "\n";
       saveConfigBtn.disabled = true;
       setStudioStatus("Saving to GitHub…");
 
       try {
-        localStorage.setItem(TOKEN_STORAGE_KEY, token);
-        await commitFile("bot_config.json", jsonStr, "Update bot_config.json from Prompt Studio", token);
-        await commitFile("docs/bot_config.json", jsonStr, "Sync docs/bot_config.json from Prompt Studio", token);
+        const res = await fetch("/api/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(config)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          showAuth("Session expired. Enter your 6-digit code.");
+          return;
+        }
+        if (!res.ok) {
+          setStudioStatus(data.error || "Save failed", "err");
+          return;
+        }
         setStudioStatus("Saved! Applies next post", "ok");
       } catch (err) {
         setStudioStatus(err.message || "Save failed", "err");
@@ -878,7 +1033,7 @@
       }
     });
 
-    loadBotConfig();
+    checkSession();
   </script>
 </body>
 </html>
