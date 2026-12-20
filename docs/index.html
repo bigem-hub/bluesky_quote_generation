@@ -20,6 +20,79 @@
       --live: #6ee7b7;
     }
 
+    body[data-ui-theme="paper"] {
+      --bg: #f5f2eb;
+      --surface: rgba(24, 24, 27, 0.035);
+      --border: rgba(24, 24, 27, 0.12);
+      --text: #18181b;
+      --muted: #52525b;
+      --dim: #71717a;
+      --accent: #18181b;
+      --ring-track: rgba(24, 24, 27, 0.12);
+      --live: #059669;
+      background-image:
+        radial-gradient(600px circle at 50% 0%, rgba(217, 119, 6, 0.06), transparent 60%);
+    }
+
+    body[data-ui-theme="ocean"] {
+      --bg: #060b14;
+      --surface: rgba(148, 197, 255, 0.04);
+      --border: rgba(148, 197, 255, 0.12);
+      --text: #eef6ff;
+      --muted: #8ea6c4;
+      --dim: #556b87;
+      --accent: #93c5fd;
+      --ring-track: rgba(147, 197, 253, 0.12);
+      --live: #38bdf8;
+      background-image:
+        radial-gradient(600px circle at 50% 0%, rgba(56, 189, 248, 0.09), transparent 60%);
+    }
+
+    .theme-swatches {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .swatch.active {
+      border-color: var(--live);
+      transform: scale(1.18);
+    }
+
+    .swatch[data-ui-theme="midnight"] { background: #14171f; }
+    .swatch[data-ui-theme="ocean"] { background: #0c2440; }
+    .swatch[data-ui-theme="paper"] { background: #ebe5d8; }
+
+    .star-btn.saved {
+      color: #facc15;
+      border-color: rgba(250, 204, 21, 0.45);
+    }
+
+    .prompt-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--dim);
+      margin-top: -6px;
+    }
+
+    .history-filter-tabs {
+      display: flex;
+      gap: 6px;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -981,7 +1054,11 @@
         <span>Hollow Wisdom</span>
       </div>
       <div class="header-right">
-        <div class="interval-pill">EVERY 10 MIN</div>
+        <div class="theme-swatches" aria-label="Color theme">
+          <button type="button" class="swatch active" data-ui-theme="midnight" title="Midnight"></button>
+          <button type="button" class="swatch" data-ui-theme="ocean" title="Ocean"></button>
+          <button type="button" class="swatch" data-ui-theme="paper" title="Paper"></button>
+        </div>
         <button type="button" id="lockBtn" class="lock-btn">Lock</button>
       </div>
     </header>
@@ -1025,6 +1102,7 @@
         <span>Latest post</span>
         <div class="header-right">
           <span id="latestSource">bluesky</span>
+          <button type="button" class="copy-btn star-btn" id="starLatestBtn" title="Save favorite">☆</button>
           <button type="button" class="copy-btn" id="copyLatestBtn">Copy</button>
         </div>
       </div>
@@ -1057,8 +1135,13 @@
       <textarea
         id="customPrompt"
         class="studio-textarea"
+        maxlength="800"
         placeholder='Write a prompt like chatting here... e.g. "Write like a heartbroken AI staring at a rainy window at 3am"'
       ></textarea>
+      <div class="prompt-meta-row">
+        <span>Ctrl+Enter to save · R to refresh</span>
+        <span id="promptCharCount">0 / 800</span>
+      </div>
 
       <div class="preset-row">
         <button class="preset-chip" type="button" data-preset="bot heartbreak">Heartbroken Bot</button>
@@ -1160,6 +1243,11 @@
           <button type="button" class="copy-btn" id="exportJsonBtn">JSON</button>
           <button type="button" class="copy-btn" id="exportCsvBtn">CSV</button>
         </div>
+      </div>
+
+      <div class="history-filter-tabs">
+        <button type="button" class="preset-chip active" id="tabAllPosts" style="border-color: var(--live); color: var(--text);">All</button>
+        <button type="button" class="preset-chip" id="tabSavedPosts">Saved (0)</button>
       </div>
 
       <input
@@ -2018,6 +2106,166 @@
         [p.timestamp, p.theme, p.source, p.image_source || "", p.quote].map(esc).join(",")
       );
       downloadFile("hollow-wisdom-posts.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+    });
+
+    // --- UI Theme Switcher, Saved Favorites, Char Counter & Shortcuts ---
+    const UI_THEME_KEY = "hollow_wisdom_ui_theme";
+    const FAVS_STORAGE_KEY = "hollow_wisdom_saved_quotes";
+    const swatchButtons = Array.from(document.querySelectorAll(".swatch"));
+    const starLatestBtn = document.getElementById("starLatestBtn");
+    const promptCharCountEl = document.getElementById("promptCharCount");
+    const tabAllPostsBtn = document.getElementById("tabAllPosts");
+    const tabSavedPostsBtn = document.getElementById("tabSavedPosts");
+
+    let showSavedOnly = false;
+
+    function applyUiTheme(name) {
+      const theme = ["midnight", "ocean", "paper"].includes(name) ? name : "midnight";
+      document.body.dataset.uiTheme = theme;
+      swatchButtons.forEach((b) => b.classList.toggle("active", b.dataset.uiTheme === theme));
+      localStorage.setItem(UI_THEME_KEY, theme);
+    }
+
+    swatchButtons.forEach((btn) => {
+      btn.addEventListener("click", () => applyUiTheme(btn.dataset.uiTheme));
+    });
+    applyUiTheme(localStorage.getItem(UI_THEME_KEY) || "midnight");
+
+    function loadSavedFavorites() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(FAVS_STORAGE_KEY) || "[]");
+        return Array.isArray(raw) ? raw : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveFavorites(list) {
+      localStorage.setItem(FAVS_STORAGE_KEY, JSON.stringify(list.slice(0, 200)));
+      updateSavedCount();
+    }
+
+    function isFavorited(quote) {
+      return loadSavedFavorites().some((item) => item && item.quote === quote);
+    }
+
+    function toggleFavorite(quote, theme = "quote") {
+      if (!quote) return false;
+      const favs = loadSavedFavorites();
+      const idx = favs.findIndex((item) => item && item.quote === quote);
+      let saved = false;
+      if (idx >= 0) {
+        favs.splice(idx, 1);
+      } else {
+        favs.unshift({ quote, theme, saved_at: new Date().toISOString() });
+        saved = true;
+      }
+      saveFavorites(favs);
+      updateLatestStar();
+      return saved;
+    }
+
+    function updateSavedCount() {
+      tabSavedPostsBtn.textContent = `Saved (${loadSavedFavorites().length})`;
+    }
+
+    function updateLatestStar() {
+      const saved = latestRawQuote && isFavorited(latestRawQuote);
+      starLatestBtn.textContent = saved ? "★" : "☆";
+      starLatestBtn.classList.toggle("saved", Boolean(saved));
+    }
+
+    starLatestBtn.addEventListener("click", () => {
+      if (!latestRawQuote) return;
+      toggleFavorite(latestRawQuote, latestGenreEl.textContent || "quote");
+      renderHistory();
+    });
+
+    function setHistoryFilterMode(savedOnly) {
+      showSavedOnly = savedOnly;
+      tabAllPostsBtn.style.borderColor = savedOnly ? "var(--border)" : "var(--live)";
+      tabAllPostsBtn.style.color = savedOnly ? "var(--muted)" : "var(--text)";
+      tabSavedPostsBtn.style.borderColor = savedOnly ? "var(--live)" : "var(--border)";
+      tabSavedPostsBtn.style.color = savedOnly ? "var(--text)" : "var(--muted)";
+      renderHistory();
+    }
+
+    tabAllPostsBtn.addEventListener("click", () => setHistoryFilterMode(false));
+    tabSavedPostsBtn.addEventListener("click", () => setHistoryFilterMode(true));
+
+    const origRenderHistory = renderHistory;
+    renderHistory = function () {
+      updateLatestStar();
+      updateSavedCount();
+      if (!showSavedOnly) {
+        origRenderHistory();
+        return;
+      }
+      const q = (historySearchEl.value || "").trim().toLowerCase();
+      const favs = loadSavedFavorites().filter((item) =>
+        !q || String(item.quote).toLowerCase().includes(q) || String(item.theme || "").toLowerCase().includes(q)
+      );
+      historyCountLabelEl.textContent = `${favs.length} saved`;
+      historyListEl.innerHTML = "";
+      if (!favs.length) {
+        const empty = document.createElement("span");
+        empty.className = "studio-status";
+        empty.textContent = "No saved favorites yet. Tap ☆ on any quote to bookmark it.";
+        historyListEl.appendChild(empty);
+        return;
+      }
+      favs.forEach((item) => {
+        const card = document.createElement("div");
+        card.className = "history-item";
+        const quoteEl = document.createElement("div");
+        quoteEl.className = "history-quote";
+        quoteEl.textContent = item.quote;
+        const meta = document.createElement("div");
+        meta.className = "history-meta";
+        const tags = document.createElement("span");
+        tags.className = "history-tags";
+        tags.textContent = `${item.theme || "quote"} · saved`;
+        const actions = document.createElement("div");
+        actions.className = "header-right";
+        const starBtn = document.createElement("button");
+        starBtn.type = "button";
+        starBtn.className = "copy-btn star-btn saved";
+        starBtn.textContent = "★";
+        starBtn.addEventListener("click", () => { toggleFavorite(item.quote, item.theme); renderHistory(); });
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "copy-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.addEventListener("click", () => copyTextWithFeedback(String(item.quote), copyBtn));
+        actions.appendChild(starBtn);
+        actions.appendChild(copyBtn);
+        meta.appendChild(tags);
+        meta.appendChild(actions);
+        card.appendChild(quoteEl);
+        card.appendChild(meta);
+        historyListEl.appendChild(card);
+      });
+    };
+
+    function updatePromptCounter() {
+      promptCharCountEl.textContent = `${customPromptEl.value.length} / 800`;
+    }
+    customPromptEl.addEventListener("input", updatePromptCounter);
+    updatePromptCounter();
+    updateSavedCount();
+
+    document.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !appShellEl.classList.contains("hidden")) {
+        saveConfigBtn.click();
+        return;
+      }
+      const tag = (e.target && e.target.tagName) || "";
+      if (e.key.toLowerCase() === "r" && !["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !e.ctrlKey && !e.metaKey) {
+        if (!appShellEl.classList.contains("hidden")) {
+          loadPosted();
+          setStudioStatus("Refreshed", "ok");
+        }
+      }
     });
 
     checkSession();
