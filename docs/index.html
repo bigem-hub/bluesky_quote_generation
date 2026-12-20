@@ -1105,6 +1105,91 @@
       gap: 6px;
     }
 
+    /* Guide / Manual Modal */
+    .guide-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .guide-modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 84vh;
+      overflow-y: auto;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .guide-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .guide-title {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 24px;
+      color: var(--text);
+      font-weight: 400;
+    }
+
+    .guide-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guide-group-title {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--live);
+      margin-top: 4px;
+    }
+
+    .guide-row {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--muted);
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--border);
+    }
+
+    .guide-key {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
     /* Footer */
     .footer {
       display: flex;
@@ -1171,6 +1256,7 @@
           <button type="button" class="swatch" data-ui-theme="ocean" title="Ocean"></button>
           <button type="button" class="swatch" data-ui-theme="paper" title="Paper"></button>
         </div>
+        <button type="button" id="guideBtn" class="lock-btn">Guide</button>
         <button type="button" id="lockBtn" class="lock-btn">Lock</button>
       </div>
     </header>
@@ -1451,6 +1537,87 @@
       <a href="https://github.com/bigem-hub/bluesky_quote_generation/actions" target="_blank" rel="noreferrer">View Actions ↗</a>
     </footer>
   </main>
+
+  <div id="guideBackdrop" class="guide-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+    <div class="guide-modal">
+      <div class="guide-head">
+        <h2 class="guide-title" id="guideTitle">Site Manual &amp; Guide</h2>
+        <button type="button" id="closeGuideBtn" class="lock-btn">Close</button>
+      </div>
+      <input
+        type="text"
+        id="guideSearchInput"
+        class="studio-input"
+        placeholder="Search any button or feature…"
+        aria-label="Search guide"
+      />
+      <div id="guideContent" style="display: flex; flex-direction: column; gap: 10px;">
+        <div class="guide-group">
+          <div class="guide-group-title">Header</div>
+          <div class="guide-row"><span class="guide-key">Swatches</span><span>Switch page color theme: Midnight (dark), Ocean (blue), or Paper (light). Saved automatically.</span></div>
+          <div class="guide-row"><span class="guide-key">Guide</span><span>Open this manual anytime to see what every button does.</span></div>
+          <div class="guide-row"><span class="guide-key">Lock</span><span>Sign out of this browser and return to the 6-digit PIN login screen.</span></div>
+        </div>
+
+        <div class="guide-group">
+          <div class="guide-group-title">Countdown Timer</div>
+          <div class="guide-row"><span class="guide-key">Live / Paused</span><span>Pause or resume automatic background polling for new posts.</span></div>
+          <div class="guide-row"><span class="guide-key">Alerts</span><span>Turn on browser notifications and a soft chime whenever a new quote posts.</span></div>
+          <div class="guide-row"><span class="guide-key">Focus</span><span>Fullscreen minimal clock view showing only the timer and latest quote (press Esc to exit).</span></div>
+          <div class="guide-row"><span class="guide-key">Post Now</span><span>Immediately trigger a fresh Bluesky post without waiting for the 10-minute timer.</span></div>
+        </div>
+
+        <div class="guide-group">
+          <div class="guide-group-title">Latest Post</div>
+          <div class="guide-row"><span class="guide-key">☆ / ★</span><span>Bookmark the quote to your browser's Saved list so you keep it even after 5h cleanup.</span></div>
+          <div class="guide-row"><span class="guide-key">Copy</span><span>Copy the plain quote text to your clipboard.</span></div>
+          <div class="guide-row"><span class="guide-key">Listen</span><span>Read the quote aloud using text-to-speech (tap again to stop).</span></div>
+          <div class="guide-row"><span class="guide-key">Share</span><span>Open your phone's share sheet (or copy the quote on desktop).</span></div>
+          <div class="guide-row"><span class="guide-key">MD</span><span>Copy the quote formatted as a Markdown blockquote.</span></div>
+          <div class="guide-row"><span class="guide-key">PNG</span><span>Download a 1080×1080 shareable image card matching your active theme.</span></div>
+          <div class="guide-row"><span class="guide-key">Post ↗</span><span>Open Bluesky's composer prefilled with the latest quote.</span></div>
+        </div>
+
+        <div class="guide-group">
+          <div class="guide-group-title">Prompt Studio</div>
+          <div class="guide-row"><span class="guide-key">Current theme</span><span>Shows the active saved setting used by the next scheduled Bluesky &amp; Discord post.</span></div>
+          <div class="guide-row"><span class="guide-key">Random</span><span>Cycles themes automatically every 4 hours (never repeating the last one).</span></div>
+          <div class="guide-row"><span class="guide-key">Pick Theme</span><span>Choose one exact theme; auto-fills a tailored prompt you can tweak.</span></div>
+          <div class="guide-row"><span class="guide-key">Custom Prompt</span><span>Write your own free-form instruction like chatting with the AI.</span></div>
+          <div class="guide-row"><span class="guide-key">Presets</span><span>One-tap shortcuts for Heartbroken Bot, 3am Sad, IDE Shortcut, and Famous Quote.</span></div>
+          <div class="guide-row"><span class="guide-key">Surprise me</span><span>Picks a random theme and auto-fills its prompt for inspiration.</span></div>
+          <div class="guide-row"><span class="guide-key">Reset</span><span>Reverts back to 4-hour random shuffle with pictures turned ON.</span></div>
+          <div class="guide-row"><span class="guide-key">Include picture</span><span>ON generates &amp; fact-checks an image with each post; OFF posts text-only.</span></div>
+          <div class="guide-row"><span class="guide-key">Preview</span><span>Generates a sample draft without posting so you can test your prompt first.</span></div>
+          <div class="guide-row"><span class="guide-key">Save &amp; Apply</span><span>Saves your settings to Supabase immediately for the next post (no redeploy needed).</span></div>
+        </div>
+
+        <div class="guide-group">
+          <div class="guide-group-title">Discover, Insights &amp; Tools</div>
+          <div class="guide-row"><span class="guide-key">Find / Follow ↗</span><span>Search Bluesky accounts by niche and open profiles directly to follow manually.</span></div>
+          <div class="guide-row"><span class="guide-key">Insights</span><span>Tracks % with image, avg/min/max character length, top AI, top themes, and post rate.</span></div>
+          <div class="guide-row"><span class="guide-key">Idea Scratchpad</span><span>Save raw quote ideas locally; tap Use as Prompt to load them into Prompt Studio.</span></div>
+          <div class="guide-row"><span class="guide-key">Draft Checker</span><span>Paste a quote to check the 140-char limit and similarity against recent posts.</span></div>
+        </div>
+
+        <div class="guide-group">
+          <div class="guide-group-title">Recent Posts</div>
+          <div class="guide-row"><span class="guide-key">All / Saved</span><span>Switch between the latest 15 live posts and your bookmarked favorites.</span></div>
+          <div class="guide-row"><span class="guide-key">Compact / Comfy</span><span>Toggle dense or spacious cards for easier mobile browsing.</span></div>
+          <div class="guide-row"><span class="guide-key">Random Pick</span><span>Display a random quote from your recent + saved quotes.</span></div>
+          <div class="guide-row"><span class="guide-key">Theme chips</span><span>Tap any theme tag to filter posts by that theme (tap again to clear).</span></div>
+          <div class="guide-row"><span class="guide-key">Copy All / JSON / CSV</span><span>Copy all filtered quotes or export them as a JSON or CSV file.</span></div>
+        </div>
+
+        <div class="guide-group">
+          <div class="guide-group-title">Keyboard Shortcuts</div>
+          <div class="guide-row"><span class="guide-key">Ctrl + Enter</span><span>Save &amp; Apply Prompt Studio settings.</span></div>
+          <div class="guide-row"><span class="guide-key">R</span><span>Refresh latest posts and timer immediately.</span></div>
+          <div class="guide-row"><span class="guide-key">Esc</span><span>Close this Guide modal or exit Focus mode.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     const INTERVAL_MINUTES = 10;
@@ -2854,6 +3021,50 @@
       }
       statFavTotalEl.textContent = `Saved: ${loadSavedFavorites().length}`;
     };
+
+    // --- Site Manual / Guide Modal ---
+    const guideBtn = document.getElementById("guideBtn");
+    const guideBackdrop = document.getElementById("guideBackdrop");
+    const closeGuideBtn = document.getElementById("closeGuideBtn");
+    const guideSearchInput = document.getElementById("guideSearchInput");
+    const guideGroups = Array.from(document.querySelectorAll("#guideContent .guide-group"));
+
+    function openGuide() {
+      guideBackdrop.classList.remove("hidden");
+      guideSearchInput.value = "";
+      filterGuide("");
+      setTimeout(() => guideSearchInput.focus(), 40);
+    }
+
+    function closeGuide() {
+      guideBackdrop.classList.add("hidden");
+    }
+
+    function filterGuide(query) {
+      const q = (query || "").trim().toLowerCase();
+      guideGroups.forEach((group) => {
+        const rows = Array.from(group.querySelectorAll(".guide-row"));
+        let anyVisible = false;
+        rows.forEach((row) => {
+          const match = !q || row.textContent.toLowerCase().includes(q);
+          row.classList.toggle("hidden", !match);
+          if (match) anyVisible = true;
+        });
+        group.classList.toggle("hidden", !anyVisible);
+      });
+    }
+
+    guideBtn.addEventListener("click", openGuide);
+    closeGuideBtn.addEventListener("click", closeGuide);
+    guideBackdrop.addEventListener("click", (e) => {
+      if (e.target === guideBackdrop) closeGuide();
+    });
+    guideSearchInput.addEventListener("input", () => filterGuide(guideSearchInput.value));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !guideBackdrop.classList.contains("hidden")) {
+        closeGuide();
+      }
+    });
 
     checkSession();
   </script>
