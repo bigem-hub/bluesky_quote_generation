@@ -1085,6 +1085,26 @@
       font-size: 68px;
     }
 
+    .compact-list .history-item {
+      padding: 8px 10px;
+      gap: 4px;
+    }
+
+    .compact-list .history-quote {
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .roulette-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
     /* Footer */
     .footer {
       display: flex;
@@ -1208,6 +1228,7 @@
         <span class="genre-tag" id="latestGenre">—</span>
         <div class="quote-actions">
           <button type="button" class="copy-btn" id="listenLatestBtn" title="Read quote aloud">Listen</button>
+          <button type="button" class="copy-btn" id="shareLatestBtn" title="Share quote">Share</button>
           <button type="button" class="copy-btn" id="copyMdBtn" title="Copy as Markdown">MD</button>
           <button type="button" class="copy-btn" id="downloadCardBtn" title="Download shareable PNG card">PNG</button>
           <a class="copy-btn" id="bskyComposeLink" href="https://bsky.app/intent/compose" target="_blank" rel="noreferrer" style="text-decoration:none;">Post ↗</a>
@@ -1347,6 +1368,10 @@
         <span id="ratePerHour">Rate: ~6 posts/hr</span>
         <span id="ratePerDay">Est: ~144/day</span>
       </div>
+      <div class="rate-strip" style="border-top: none; padding-top: 2px;">
+        <span id="statMinMax">Len: —</span>
+        <span id="statFavTotal">Saved: 0</span>
+      </div>
     </section>
 
     <section class="studio-card" aria-label="Idea scratchpad">
@@ -1391,9 +1416,21 @@
         </div>
       </div>
 
-      <div class="history-filter-tabs">
+      <div class="history-filter-tabs" style="flex-wrap: wrap; align-items: center;">
         <button type="button" class="preset-chip active" id="tabAllPosts" style="border-color: var(--live); color: var(--text);">All</button>
         <button type="button" class="preset-chip" id="tabSavedPosts">Saved (0)</button>
+        <button type="button" class="preset-chip" id="compactToggleBtn">Compact</button>
+        <button type="button" class="preset-chip" id="rouletteBtn">Random Pick</button>
+      </div>
+
+      <div class="preset-row" id="themeFilterChips"></div>
+
+      <div class="roulette-box hidden" id="rouletteBox">
+        <div class="preview-text" id="rouletteText" style="font-size: 17px;"></div>
+        <div class="preview-meta">
+          <span id="rouletteMeta">random pick</span>
+          <button type="button" class="copy-btn" id="copyRouletteBtn">Copy</button>
+        </div>
       </div>
 
       <input
@@ -2738,6 +2775,85 @@
       setStudioStatus("Loaded from scratchpad · tap Save", "ok");
       customPromptEl.scrollIntoView({ behavior: "smooth", block: "center" });
     });
+
+    // --- 5 More Features: Share, Compact toggle, Theme chips, Random Pick, Min/Max stats ---
+    const shareLatestBtn = document.getElementById("shareLatestBtn");
+    const compactToggleBtn = document.getElementById("compactToggleBtn");
+    const rouletteBtn = document.getElementById("rouletteBtn");
+    const rouletteBoxEl = document.getElementById("rouletteBox");
+    const rouletteTextEl = document.getElementById("rouletteText");
+    const rouletteMetaEl = document.getElementById("rouletteMeta");
+    const copyRouletteBtn = document.getElementById("copyRouletteBtn");
+    const themeFilterChipsEl = document.getElementById("themeFilterChips");
+    const statMinMaxEl = document.getElementById("statMinMax");
+    const statFavTotalEl = document.getElementById("statFavTotal");
+
+    let lastRouletteQuote = "";
+
+    // 1. Native Share (mobile) with copy fallback (desktop)
+    shareLatestBtn.addEventListener("click", async () => {
+      if (!latestRawQuote) return;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "Hollow Wisdom", text: latestRawQuote });
+          return;
+        } catch (_) {}
+      }
+      copyTextWithFeedback(latestRawQuote, shareLatestBtn);
+    });
+
+    // 2. Compact / Comfortable view toggle
+    let isCompact = localStorage.getItem("hollow_wisdom_compact") === "true";
+    function applyCompactMode() {
+      historyListEl.classList.toggle("compact-list", isCompact);
+      compactToggleBtn.classList.toggle("pill-active", isCompact);
+      compactToggleBtn.textContent = isCompact ? "Comfy" : "Compact";
+    }
+    applyCompactMode();
+    compactToggleBtn.addEventListener("click", () => {
+      isCompact = !isCompact;
+      localStorage.setItem("hollow_wisdom_compact", String(isCompact));
+      applyCompactMode();
+    });
+
+    // 3. Random Pick (Quote Roulette) from recent + saved quotes
+    copyRouletteBtn.addEventListener("click", () => copyTextWithFeedback(lastRouletteQuote, copyRouletteBtn));
+    rouletteBtn.addEventListener("click", () => {
+      const pool = [...recentPostsCache, ...loadSavedFavorites()].filter((p) => p && p.quote);
+      if (!pool.length) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      lastRouletteQuote = String(pick.quote);
+      rouletteTextEl.textContent = `“${lastRouletteQuote}”`;
+      rouletteMetaEl.textContent = String(pick.theme || "quote").split("(")[0].trim();
+      rouletteBoxEl.classList.remove("hidden");
+    });
+
+    // 4. Dynamic Theme Filter Chips + 5. Min/Max length & Saved summary
+    const _baseRenderHistoryExtra = renderHistory;
+    renderHistory = function () {
+      _baseRenderHistoryExtra();
+      const themes = Array.from(
+        new Set(recentPostsCache.filter((p) => p && p.theme).map((p) => String(p.theme).split("(")[0].trim()))
+      ).slice(0, 6);
+      themeFilterChipsEl.innerHTML = "";
+      themes.forEach((t) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "preset-chip";
+        chip.textContent = t;
+        chip.addEventListener("click", () => {
+          historySearchEl.value = historySearchEl.value === t ? "" : t;
+          renderHistory();
+        });
+        themeFilterChipsEl.appendChild(chip);
+      });
+
+      const lens = recentPostsCache.filter((p) => p && p.quote).map((p) => String(p.quote).length);
+      if (lens.length) {
+        statMinMaxEl.textContent = `Len: ${Math.min(...lens)}–${Math.max(...lens)} chars`;
+      }
+      statFavTotalEl.textContent = `Saved: ${loadSavedFavorites().length}`;
+    };
 
     checkSession();
   </script>
