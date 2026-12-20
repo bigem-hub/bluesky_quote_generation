@@ -1056,5 +1056,17 @@
       "bluesky"
     ],
     "timestamp": "2026-12-20T03:27:13.451499+00:00"
+  },
+  {
+    "quote": "VS Code: Press Ctrl+D (Cmd+D on Mac) to select the current word and add the next matching occurrence for instant multi-cursor editing.",
+    "theme": "IDE shortcut tip",
+    "last_theme": "IDE shortcut tip",
+    "source": "gemini",
+    "image_source": null,
+    "image_overlay": false,
+    "posted_to": [
+      "bluesky"
+    ],
+    "timestamp": "2026-12-20T03:29:15.629788+00:00"
   }
 ]
