@@ -272,19 +272,25 @@ def overlay_quote_on_image(image_bytes: bytes, quote: str, genre: str) -> bytes:
     )
 
     genre_label = genre.split("(", 1)[0].strip().upper()
-    label_bbox = draw.textbbox((0, 0), genre_label, font=label_font)
-    label_w = label_bbox[2] - label_bbox[0]
-    label_h = label_bbox[3] - label_bbox[1]
-    label_y = card_y0 + int(pad_y * 0.55)
-    draw.text(
-        ((width - label_w) // 2, label_y),
-        genre_label,
-        font=label_font,
-        fill=(180, 195, 220, 200),
-    )
+    if genre_label == "CUSTOM PROMPT":
+        genre_label = ""
+
+    if genre_label:
+        label_bbox = draw.textbbox((0, 0), genre_label, font=label_font)
+        label_w = label_bbox[2] - label_bbox[0]
+        label_h = label_bbox[3] - label_bbox[1]
+        label_y = card_y0 + int(pad_y * 0.55)
+        draw.text(
+            ((width - label_w) // 2, label_y),
+            genre_label,
+            font=label_font,
+            fill=(180, 195, 220, 200),
+        )
+        text_y = label_y + label_h + int(pad_y * 0.45)
+    else:
+        text_y = (height - text_h) // 2
 
     text_x = (width - text_w) // 2
-    text_y = label_y + label_h + int(pad_y * 0.45)
     draw.multiline_text(
         (text_x, text_y),
         wrapped,
@@ -350,8 +356,9 @@ def _render_minimal_card(quote: str, genre: str) -> bytes:
     )
 
     label = genre.split("(", 1)[0].strip().upper()
-    lb = draw.textbbox((0, 0), label, font=footer_font)
-    draw.text(((size - (lb[2] - lb[0])) // 2, size - 165), label, font=footer_font, fill=(110, 231, 183))
+    if label and label != "CUSTOM PROMPT":
+        lb = draw.textbbox((0, 0), label, font=footer_font)
+        draw.text(((size - (lb[2] - lb[0])) // 2, size - 165), label, font=footer_font, fill=(110, 231, 183))
 
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
