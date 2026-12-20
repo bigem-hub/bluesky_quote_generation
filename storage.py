@@ -10,8 +10,12 @@ from __future__ import annotations
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+POST_RETENTION_HOURS = 5
 
 BASE_DIR = Path(__file__).resolve().parent
 POSTED_PATH = BASE_DIR / "posted.json"
@@ -88,6 +92,19 @@ def load_posts(limit: int = 200) -> list[dict | str]:
     return data if isinstance(data, list) else []
 
 
+def prune_old_posts(max_age_hours: int = POST_RETENTION_HOURS) -> None:
+    """Delete Supabase posts older than max_age_hours (default: 5 hours)."""
+    if not is_supabase_enabled():
+        return
+    try:
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=max_age_hours)).isoformat()
+        encoded_cutoff = urllib.parse.quote(cutoff, safe="")
+        _supabase_request("DELETE", f"posts?timestamp=lt.{encoded_cutoff}", prefer="return=minimal")
+        print(f"Pruned Supabase posts older than {max_age_hours}h (before {cutoff}).")
+    except Exception as exc:
+        print(f"Supabase prune_old_posts skipped: {exc}")
+
+
 def append_post(record: dict, history: list[dict | str] | None = None) -> None:
     """Save a new post to Supabase (if enabled) or local posted.json."""
     if is_supabase_enabled():
@@ -104,6 +121,7 @@ def append_post(record: dict, history: list[dict | str] | None = None) -> None:
             }
             _supabase_request("POST", "posts", payload=payload, prefer="return=minimal")
             print("Saved post to Supabase.")
+            prune_old_posts(POST_RETENTION_HOURS)
             return
         except Exception as exc:
             print(f"Supabase append_post failed (falling back to posted.json): {exc}")

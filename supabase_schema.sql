@@ -29,3 +29,11 @@ on conflict (id) do nothing;
 -- Keep tables private (accessed server-side via SUPABASE_SERVICE_ROLE_KEY).
 alter table public.posts enable row level security;
 alter table public.bot_config enable row level security;
+
+-- Optional: DB-side cleanup every hour (requires pg_cron extension enabled).
+-- The bot also automatically prunes posts older than 5 hours after every upload.
+-- select cron.schedule(
+--   'delete-old-quotes-5h',
+--   '0 * * * *',
+--   $$delete from public.posts where timestamp < now() - interval '5 hours';$$
+-- );
