@@ -20,7 +20,7 @@ async function fetchFromSupabase(sb) {
     Accept: "application/json",
   };
 
-  const [latestRes, countRes, cfgRes] = await Promise.all([
+  let [latestRes, countRes, cfgRes] = await Promise.all([
     fetch(
       `${sb.url}/rest/v1/posts?select=quote,theme,last_theme,source,image_source,image_overlay,posted_to,timestamp&order=timestamp.desc&limit=1`,
       { headers }
@@ -29,10 +29,17 @@ async function fetchFromSupabase(sb) {
       headers: { ...headers, Prefer: "count=exact", Range: "0-0" },
     }),
     fetch(
-      `${sb.url}/rest/v1/bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,updated_at`,
+      `${sb.url}/rest/v1/bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,include_image,updated_at`,
       { headers }
     ),
   ]);
+
+  if (!cfgRes.ok) {
+    cfgRes = await fetch(
+      `${sb.url}/rest/v1/bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,updated_at`,
+      { headers }
+    );
+  }
 
   if (!latestRes.ok) {
     throw new Error(`Supabase posts HTTP ${latestRes.status}`);
@@ -46,10 +53,12 @@ async function fetchFromSupabase(sb) {
   const match = contentRange.match(/\/(\d+)$/);
   if (match) total = Number(match[1]);
 
-  let config = { mode: "random", selected_theme: "", custom_prompt: "", updated_at: "" };
+  let config = { mode: "random", selected_theme: "", custom_prompt: "", include_image: true, updated_at: "" };
   if (cfgRes.ok) {
     const cfgRows = await cfgRes.json();
-    if (Array.isArray(cfgRows) && cfgRows.length) config = cfgRows[0];
+    if (Array.isArray(cfgRows) && cfgRows.length) {
+      config = { include_image: true, ...cfgRows[0] };
+    }
   }
 
   return { source: "supabase", total, latest, config };
@@ -66,8 +75,8 @@ async function fetchFromGitHub() {
   const total = Array.isArray(posts) ? posts.length : 0;
   const latest = Array.isArray(posts) && posts.length ? posts[posts.length - 1] : null;
   const config = cfgRes.ok
-    ? await cfgRes.json()
-    : { mode: "random", selected_theme: "", custom_prompt: "", updated_at: "" };
+    ? { include_image: true, ...(await cfgRes.json()) }
+    : { mode: "random", selected_theme: "", custom_prompt: "", include_image: true, updated_at: "" };
 
   return { source: "github", total, latest, config };
 }

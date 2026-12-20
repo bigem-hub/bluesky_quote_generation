@@ -350,6 +350,81 @@
       color: var(--text);
     }
 
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 13px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .toggle-title {
+      font-size: 12px;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .toggle-sub {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .switch {
+      position: relative;
+      width: 38px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      transition: background 0.2s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .switch input:checked + .slider {
+      background: rgba(110, 231, 183, 0.25);
+      border-color: rgba(110, 231, 183, 0.45);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(16px);
+      background: var(--live);
+    }
+
     .studio-actions {
       display: flex;
       align-items: center;
@@ -647,6 +722,17 @@
         <button class="preset-chip" type="button" data-preset="IDE shortcut tip">IDE Shortcut</button>
         <button class="preset-chip" type="button" data-preset="famous quote">Famous Quote</button>
       </div>
+
+      <label class="toggle-row" for="includeImageToggle">
+        <span class="toggle-copy">
+          <span class="toggle-title">Include picture</span>
+          <span class="toggle-sub" id="imageModeSub">Generate &amp; fact-check image with each post</span>
+        </span>
+        <span class="switch">
+          <input type="checkbox" id="includeImageToggle" checked />
+          <span class="slider"></span>
+        </span>
+      </label>
 
       <div class="studio-actions">
         <span class="studio-status" id="studioStatus">Ready for next post</span>
@@ -976,6 +1062,16 @@
     const activeModeLabelEl = document.getElementById("activeModeLabel");
     const studioStatusEl = document.getElementById("studioStatus");
     const saveConfigBtn = document.getElementById("saveConfigBtn");
+    const includeImageToggle = document.getElementById("includeImageToggle");
+    const imageModeSubEl = document.getElementById("imageModeSub");
+
+    function updateImageSub() {
+      imageModeSubEl.textContent = includeImageToggle.checked
+        ? "Generate & fact-check image with each post"
+        : "Text only — no picture will be attached";
+    }
+
+    includeImageToggle.addEventListener("change", updateImageSub);
 
     let currentMode = "random";
     const autoPromptValues = new Set(Object.values(THEME_PROMPTS));
@@ -1048,6 +1144,8 @@
         themeSelectEl.value = cfg.selected_theme;
       }
       customPromptEl.value = cfg.custom_prompt || "";
+      includeImageToggle.checked = cfg.include_image !== false;
+      updateImageSub();
       applyModeUI(["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random");
     }
 
@@ -1071,7 +1169,8 @@
       const config = {
         mode: currentMode,
         selected_theme: currentMode === "theme" ? themeSelectEl.value : "",
-        custom_prompt: customPromptEl.value.trim()
+        custom_prompt: customPromptEl.value.trim(),
+        include_image: includeImageToggle.checked
       };
 
       if (config.mode === "prompt" && !config.custom_prompt) {
@@ -1098,10 +1197,14 @@
           return;
         }
         configLoadedOnce = true;
-        setStudioStatus(
-          data.backend === "supabase" ? "Saved to Supabase! Applies next post" : "Saved! Applies next post",
-          "ok"
-        );
+        if (data.needsMigration) {
+          setStudioStatus("Saved! Run ALTER TABLE in Supabase for image toggle", "err");
+        } else {
+          setStudioStatus(
+            data.backend === "supabase" ? "Saved to Supabase! Applies next post" : "Saved! Applies next post",
+            "ok"
+          );
+        }
       } catch (err) {
         setStudioStatus(err.message || "Save failed", "err");
       } finally {

@@ -25,6 +25,7 @@ DEFAULT_CONFIG = {
     "mode": "random",
     "selected_theme": "",
     "custom_prompt": "",
+    "include_image": True,
     "updated_at": "",
 }
 
@@ -159,13 +160,26 @@ def load_config() -> dict:
     """Load Prompt Studio config from Supabase (if enabled) or bot_config.json."""
     if is_supabase_enabled():
         try:
-            rows = _supabase_request("GET", "bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,updated_at")
+            try:
+                rows = _supabase_request(
+                    "GET",
+                    "bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,include_image,updated_at",
+                )
+            except Exception as col_exc:
+                if "include_image" in str(col_exc):
+                    rows = _supabase_request(
+                        "GET",
+                        "bot_config?id=eq.1&select=mode,selected_theme,custom_prompt,updated_at",
+                    )
+                else:
+                    raise
             if isinstance(rows, list) and rows:
                 row = rows[0]
                 return {
                     "mode": str(row.get("mode", "random")).strip().lower(),
                     "selected_theme": str(row.get("selected_theme", "")).strip(),
                     "custom_prompt": str(row.get("custom_prompt", "")).strip(),
+                    "include_image": bool(row.get("include_image", True)),
                     "updated_at": str(row.get("updated_at", "")).strip(),
                 }
         except Exception as exc:
@@ -180,6 +194,7 @@ def load_config() -> dict:
                 "mode": str(data.get("mode", "random")).strip().lower(),
                 "selected_theme": str(data.get("selected_theme", "")).strip(),
                 "custom_prompt": str(data.get("custom_prompt", "")).strip(),
+                "include_image": bool(data.get("include_image", True)),
                 "updated_at": str(data.get("updated_at", "")).strip(),
             }
     except Exception as exc:

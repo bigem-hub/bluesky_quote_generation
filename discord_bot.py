@@ -34,6 +34,7 @@ from dotenv import load_dotenv
 from generator import generate_quote
 from image_generator import generate_image
 from main import FALLBACK_PATH, POSTED_PATH, load_posted, save_posted
+from storage import load_config
 
 BASE_DIR = Path(__file__).resolve().parent
 CHANNELS_PATH = BASE_DIR / "discord_channels.json"
@@ -61,7 +62,12 @@ def _build_quote_payload() -> tuple[str, bytes | None, dict]:
     """Run the synchronous quote + verified image pipeline (no music for Discord)."""
     history = load_posted(POSTED_PATH)
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
-    image_bytes, image_source, _image_alt, has_overlay = generate_image(quote, theme)
+    cfg = load_config()
+    if cfg.get("include_image", True):
+        image_bytes, image_source, _image_alt, has_overlay = generate_image(quote, theme)
+    else:
+        print("Image generation disabled in Prompt Studio (text-only mode).")
+        image_bytes, image_source, has_overlay = None, None, False
 
     record = {
         "quote": quote,

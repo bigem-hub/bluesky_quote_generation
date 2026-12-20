@@ -15,20 +15,35 @@ function getSupabase() {
 }
 
 async function saveToSupabase(sb, config) {
-  const res = await fetch(`${sb.url}/rest/v1/bot_config?on_conflict=id`, {
+  const headers = {
+    apikey: sb.key,
+    Authorization: `Bearer ${sb.key}`,
+    "Content-Type": "application/json",
+    Prefer: "resolution=merge-duplicates,return=representation",
+  };
+  let res = await fetch(`${sb.url}/rest/v1/bot_config?on_conflict=id`, {
     method: "POST",
-    headers: {
-      apikey: sb.key,
-      Authorization: `Bearer ${sb.key}`,
-      "Content-Type": "application/json",
-      Prefer: "resolution=merge-duplicates,return=representation",
-    },
+    headers,
     body: JSON.stringify({ id: 1, ...config }),
   });
   if (!res.ok) {
     const errText = await res.text();
+    if (errText.includes("include_image")) {
+      const { include_image, ...legacyConfig } = config;
+      res = await fetch(`${sb.url}/rest/v1/bot_config?on_conflict=id`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ id: 1, ...legacyConfig }),
+      });
+      if (!res.ok) {
+        const retryErr = await res.text();
+        throw new Error(`Supabase HTTP ${res.status}: ${retryErr.slice(0, 160)}`);
+      }
+      return { missingColumn: true };
+    }
     throw new Error(`Supabase HTTP ${res.status}: ${errText.slice(0, 160)}`);
   }
+  return { missingColumn: false };
 }
 
 async function commitFile(path, contentStr, message, token) {
@@ -82,6 +97,7 @@ module.exports = async (req, res) => {
   const mode = ALLOWED_MODES.has(body?.mode) ? body.mode : "random";
   const selected_theme = mode === "theme" ? String(body?.selected_theme || "").trim() : "";
   const custom_prompt = String(body?.custom_prompt || "").trim().slice(0, 800);
+  const include_image = body?.include_image !== false;
 
   if (mode === "prompt" && !custom_prompt) {
     return res.status(400).json({ error: "Write a custom prompt first." });
@@ -91,14 +107,20 @@ module.exports = async (req, res) => {
     mode,
     selected_theme,
     custom_prompt,
+    include_image,
     updated_at: new Date().toISOString(),
   };
 
   const sb = getSupabase();
   if (sb) {
     try {
-      await saveToSupabase(sb, config);
-      return res.status(200).json({ ok: true, backend: "supabase", config });
+      const result = await saveToSupabase(sb, config);
+      return res.status(200).json({
+        ok: true,
+        backend: "supabase",
+        needsMigration: result.missingColumn,
+        config,
+      });
     } catch (err) {
       return res.status(502).json({ error: err.message || "Failed to save to Supabase." });
     }

@@ -19,11 +19,16 @@ create table if not exists public.bot_config (
   mode text not null default 'random',
   selected_theme text not null default '',
   custom_prompt text not null default '',
+  include_image boolean not null default true,
   updated_at timestamptz not null default now()
 );
 
-insert into public.bot_config (id, mode, selected_theme, custom_prompt)
-values (1, 'random', '', '')
+-- Safe migration if the table already existed before include_image was added:
+alter table public.bot_config
+  add column if not exists include_image boolean not null default true;
+
+insert into public.bot_config (id, mode, selected_theme, custom_prompt, include_image)
+values (1, 'random', '', '', true)
 on conflict (id) do nothing;
 
 -- Keep tables private (accessed server-side via SUPABASE_SERVICE_ROLE_KEY).

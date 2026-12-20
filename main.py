@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 from generator import generate_quote
 from image_generator import generate_image
 from posters import BlueskyPoster, DiscordPoster
-from storage import append_post, load_posts
+from storage import append_post, load_config, load_posts
 
 BASE_DIR = Path(__file__).resolve().parent
 POSTED_PATH = BASE_DIR / "posted.json"
@@ -93,7 +93,12 @@ def main() -> int:
     history = load_posted(POSTED_PATH)
 
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
-    image_bytes, image_source, image_alt, has_overlay = generate_image(quote, theme)
+    cfg = load_config()
+    if cfg.get("include_image", True):
+        image_bytes, image_source, image_alt, has_overlay = generate_image(quote, theme)
+    else:
+        print("Image generation disabled in Prompt Studio (text-only mode).")
+        image_bytes, image_source, image_alt, has_overlay = None, None, "", False
 
     print("\n--- Generated Post ---")
     print(f"Genre        : {theme}")
