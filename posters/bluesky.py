@@ -2,10 +2,58 @@
 
 from __future__ import annotations
 
+import io
 import os
 import time
 
 from atproto import Client
+from PIL import Image
+
+# Bluesky rejects any blob larger than 1,000,000 bytes with HTTP 400, which would
+# fail the whole post after retries. Keep a little headroom for encoding overhead.
+BLUESKY_MAX_IMAGE_BYTES = 950_000
+_IMAGE_QUALITY_STEPS = (90, 82, 74, 66, 58, 50)
+_SHRINK_FACTOR = 0.85
+_MAX_SHRINKS = 5
+
+
+def prepare_image_for_upload(image: bytes) -> bytes:
+    """Re-encode an image so it fits under Bluesky's blob size limit.
+
+    JPEG/PNG blobs that already fit are passed through untouched; anything
+    larger (or in an unsupported container) is converted to JPEG with
+    progressively lower quality and, if needed, smaller dimensions.
+    """
+    is_jpeg = image[:3] == b"\xff\xd8\xff"
+    is_png = image[:4] == b"\x89PNG"
+    if len(image) <= BLUESKY_MAX_IMAGE_BYTES and (is_jpeg or is_png):
+        return image
+
+    print(f"Image is {len(image):,} bytes; re-encoding for Bluesky's 1MB upload limit...")
+    with Image.open(io.BytesIO(image)) as img:
+        if img.mode in ("RGBA", "LA", "P"):
+            base = img.convert("RGBA")
+            background = Image.new("RGB", base.size, (10, 12, 18))
+            background.paste(base, mask=base.split()[-1])
+            rgb = background
+        else:
+            rgb = img.convert("RGB")
+
+    for _ in range(_MAX_SHRINKS):
+        for quality in _IMAGE_QUALITY_STEPS:
+            buffer = io.BytesIO()
+            rgb.save(buffer, format="JPEG", quality=quality, optimize=True)
+            data = buffer.getvalue()
+            if len(data) <= BLUESKY_MAX_IMAGE_BYTES:
+                print(
+                    f"Compressed image to {len(data):,} bytes "
+                    f"({rgb.size[0]}x{rgb.size[1]}, JPEG quality={quality})."
+                )
+                return data
+        width, height = rgb.size
+        rgb = rgb.resize((max(1, int(width * _SHRINK_FACTOR)), max(1, int(height * _SHRINK_FACTOR))))
+
+    raise RuntimeError("Could not compress image below Bluesky's 1MB upload limit")
 
 
 class BlueskyPoster:
@@ -64,7 +112,7 @@ class BlueskyPoster:
                 if image:
                     response = client.send_image(
                         text=text,
-                        image=image,
+                        image=prepare_image_for_upload(image),
                         image_alt=image_alt or text,
                     )
                 else:

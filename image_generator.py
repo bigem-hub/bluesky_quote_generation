@@ -11,13 +11,13 @@ import textwrap
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 from google import genai
 from google.genai import types
 from PIL import Image, ImageDraw, ImageFont, ImageStat
 
 CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
-HF_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell"
 GEMINI_IMAGE_MODEL = "imagen-3.0-generate-002"
 DEFAULT_VISION_MODEL = "gemini-3.5-flash-lite"
 
@@ -25,6 +25,10 @@ REQUEST_TIMEOUT_SECONDS = 60
 MAX_IMAGE_ATTEMPTS_PER_PROVIDER = 2
 MIN_IMAGE_DIMENSION = 256
 QUOTE_OVERLAY_PROBABILITY = 0.5  # ~50% of image posts will display the quote on the image
+
+# HTTP statuses worth retrying on the same provider (rate limit / server hiccup).
+# Every other 4xx (quota exhausted, dead key, paid tier) means move on immediately.
+TRANSIENT_HTTP_STATUSES = {408, 425, 500, 502, 503, 504}
 
 _FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -98,33 +102,6 @@ def _generate_with_cloudflare(prompt: str) -> bytes:
 
     if not raw:
         raise RuntimeError("Cloudflare returned empty image response")
-    return raw
-
-
-def _generate_with_huggingface(prompt: str) -> bytes:
-    hf_token = os.environ.get("HF_TOKEN", "").strip()
-    if not hf_token:
-        raise ValueError("HF_TOKEN not set")
-
-    url = f"https://router.huggingface.co/hf-inference/models/{HF_IMAGE_MODEL}"
-    payload = json.dumps({"inputs": prompt}).encode("utf-8")
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {hf_token}",
-            "Content-Type": "application/json",
-            "Accept": "image/png",
-            "User-Agent": "bluesky-quotes-bot/1.0",
-        },
-        method="POST",
-    )
-
-    with urllib.request.urlopen(req, timeout=REQUEST_TIMEOUT_SECONDS) as resp:
-        raw = resp.read()
-
-    if not raw:
-        raise RuntimeError("Hugging Face returned empty image response")
     return raw
 
 
@@ -323,10 +300,18 @@ def overlay_quote_on_image(image_bytes: bytes, quote: str, genre: str) -> bytes:
 
 
 def _generate_with_pollinations(prompt: str) -> bytes:
-    """Free, no-API-key fallback image provider using Pollinations."""
+    """Free, no-API-key fallback image provider using Pollinations.
+
+    The default model now returns HTTP 402 with a placeholder JPEG, so request
+    the free `flux` model explicitly and treat any non-2xx response as a failure
+    (never upload the placeholder to Bluesky).
+    """
     encoded = urllib.parse.quote(prompt[:600], safe="")
     seed = random.randint(1, 999999)
-    url = f"https://image.pollinations.ai/prompt/{encoded}?width=1024&height=1024&nologo=true&seed={seed}"
+    url = (
+        f"https://image.pollinations.ai/prompt/{encoded}"
+        f"?width=1024&height=1024&nologo=true&model=flux&seed={seed}"
+    )
     req = urllib.request.Request(
         url,
         headers={"User-Agent": "bluesky-quotes-bot/1.0", "Accept": "image/jpeg,image/png"},
@@ -339,15 +324,41 @@ def _generate_with_pollinations(prompt: str) -> bytes:
     return raw
 
 
+# Muted accent palette so repeated fallback cards do not all look identical.
+_CARD_ACCENTS = [
+    (110, 231, 183),  # mint
+    (125, 186, 242),  # sky
+    (244, 184, 120),  # sand
+    (196, 166, 242),  # lilac
+    (240, 140, 170),  # rose
+]
+
+
+def _card_accent(quote: str) -> tuple[int, int, int]:
+    """Pick a stable accent colour for a quote so cards vary but stay on-brand."""
+    return _CARD_ACCENTS[zlib.crc32(quote.encode("utf-8")) % len(_CARD_ACCENTS)]
+
+
+def _gradient_background(size: int, top: tuple[int, int, int], bottom: tuple[int, int, int]) -> Image.Image:
+    """Build a smooth vertical gradient background (small render, then upscale)."""
+    strip = Image.new("RGB", (1, size))
+    pixels = strip.load()
+    for y in range(size):
+        t = y / max(1, size - 1)
+        pixels[0, y] = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+    return strip.resize((size, size))
+
+
 def _render_minimal_card(quote: str, genre: str) -> bytes:
     """Create a sleek dark minimalist typography card when all AI image APIs are unavailable."""
     size = 1080
-    img = Image.new("RGB", (size, size), (10, 12, 18))
+    accent = _card_accent(quote)
+    img = _gradient_background(size, (14, 17, 26), (7, 8, 13))
     draw = ImageDraw.Draw(img)
 
     # Subtle layered vignette frame
     draw.rectangle([(56, 56), (size - 56, size - 56)], outline=(255, 255, 255), width=2)
-    draw.rectangle([(66, 66), (size - 66, size - 66)], outline=(65, 72, 90), width=1)
+    draw.rectangle([(66, 66), (size - 66, size - 66)], outline=accent, width=1)
 
     header_font = _load_font(26)
     quote_font = _load_font(56)
@@ -374,7 +385,7 @@ def _render_minimal_card(quote: str, genre: str) -> bytes:
     label = genre.split("(", 1)[0].strip().upper()
     if label and label != "CUSTOM PROMPT":
         lb = draw.textbbox((0, 0), label, font=footer_font)
-        draw.text(((size - (lb[2] - lb[0])) // 2, size - 165), label, font=footer_font, fill=(110, 231, 183))
+        draw.text(((size - (lb[2] - lb[0])) // 2, size - 165), label, font=footer_font, fill=accent)
 
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
@@ -390,8 +401,9 @@ def generate_image(
     """Generate and fact-check an accompanying image for the quote.
 
     Returns (image_bytes_or_none, provider_name_or_none, alt_text, has_quote_overlay).
-    Falls back to Pollinations and then a clean minimalist quote card so posts
-    always include a crisp picture when include_image is enabled.
+    Tries the AI providers in order and, when they are all unavailable or over
+    quota, renders a clean minimalist quote card so posts never go out without
+    a picture.
     """
     if overlay_quote is None:
         overlay_quote = random.random() < QUOTE_OVERLAY_PROBABILITY
@@ -403,8 +415,6 @@ def generate_image(
     providers = []
     if os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip() and os.environ.get("CLOUDFLARE_API_KEY", "").strip():
         providers.append(("cloudflare", _generate_with_cloudflare))
-    if os.environ.get("HF_TOKEN", "").strip():
-        providers.append(("huggingface", _generate_with_huggingface))
     providers.append(("pollinations", _generate_with_pollinations))
 
     for name, fn in providers:
@@ -418,9 +428,9 @@ def generate_image(
             except urllib.error.HTTPError as exc:
                 body = _format_http_error_body(exc)
                 print(f"Image provider '{name}' HTTP {exc.code}: {body}")
-                if exc.code in (400, 401, 402, 403, 404, 410, 429, 503):
-                    break
-                continue
+                if exc.code in TRANSIENT_HTTP_STATUSES:
+                    continue
+                break
             except Exception as exc:
                 print(f"Image provider '{name}' failed: {exc}")
                 break
@@ -435,5 +445,8 @@ def generate_image(
 
             print(f"Image fact-check FAILED ({name}, attempt {attempt}): {reason}")
 
-    print("All AI image providers unavailable or quota exhausted; posting text-only.")
-    return None, None, alt_text, False
+    # Last resort: a locally rendered quote card, so the post always has a picture.
+    print("All AI image providers unavailable or quota exhausted; rendering minimalist quote card.")
+    card_bytes = _render_minimal_card(quote, genre)
+    card_alt = f'Minimalist quote card reading: "{quote}"'[:950]
+    return card_bytes, "card", card_alt, False
