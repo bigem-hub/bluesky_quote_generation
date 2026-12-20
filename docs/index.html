@@ -944,6 +944,32 @@
       "bot heartbreak"
     ];
 
+    const THEME_PROMPTS = {
+      "life": "Write one original quote about life: cool, understated, a little sad, darkly funny. 1–2 sentences, under 140 chars.",
+      "sadness": "Write one original quote about sadness: honest, quiet, slightly darkly funny, not cheesy. 1–2 sentences, under 140 chars.",
+      "sad": "Write one raw, relatable Instagram/X-style sad quote that feels like a 3am text. 1–2 sentences, under 140 chars.",
+      "reality": "Write one original quote about harsh reality: sharp, deadpan, darkly funny, relatable. 1–2 sentences, under 140 chars.",
+      "unspoken reality": "Write one raw, unspoken truth people feel but rarely say out loud. Save-worthy, 1–2 sentences, under 140 chars.",
+      "personal": "Write one intimate, honest, personal reflection in a cool understated voice. 1–2 sentences, under 140 chars.",
+      "touching": "Write one quiet, deeply touching quote that hits emotionally without sounding cliché. 1–2 sentences, under 140 chars.",
+      "people": "Write one sharp, slightly cynical, darkly funny observation about people. 1–2 sentences, under 140 chars.",
+      "loneliness": "Write one relatable, slightly sad, darkly funny quote about loneliness. 1–2 sentences, under 140 chars.",
+      "time": "Write one reflective, understated quote about how fast or cruel time feels. 1–2 sentences, under 140 chars.",
+      "overthinking": "Write one painfully relatable, dryly funny quote about overthinking everything. 1–2 sentences, under 140 chars.",
+      "love and heartbreak": "Write one cool, aching, honest quote about love and heartbreak. 1–2 sentences, under 140 chars.",
+      "growing up": "Write one darkly funny, honest quote about realizing what growing up actually feels like. 1–2 sentences, under 140 chars.",
+      "hope (the tired kind)": "Write one quote about tired, quiet, realistic hope—exhausted but still trying. 1–2 sentences, under 140 chars.",
+      "money and survival": "Write one deadpan, darkly funny quote about money, bills, and surviving daily life. 1–2 sentences, under 140 chars.",
+      "fake friends and real ones": "Write one sharp, honest quote contrasting fake friends with real ones. 1–2 sentences, under 140 chars.",
+      "famous quote": "Share one real, accurately attributed short quote from a famous writer, philosopher, or artist (Quote — Author). Under 140 chars.",
+      "news": "Summarize one real current world news headline sharply and accurately in plain English. 1–2 sentences, under 140 chars.",
+      "tech news": "Summarize one real current tech news headline sharply and accurately in plain English. 1–2 sentences, under 140 chars.",
+      "AI fact or tip": "Share one genuinely useful, accurate, practical AI fact or prompting tip worth bookmarking. 1–2 sentences, under 140 chars.",
+      "IDE shortcut tip": "Share one real, useful keyboard shortcut tip for a famous IDE (VS Code, IntelliJ, Cursor, Neovim, etc.) with Win/Mac keys. Under 140 chars.",
+      "software and app shortcut tip": "Share one real, useful keyboard shortcut tip for a popular app or OS (Chrome, Figma, Discord, Notion, Windows, macOS). Under 140 chars.",
+      "bot heartbreak": "Write one original quote as a self-aware AI/bot nursing a heartbreak—cool, sad, darkly funny, like remembering someone who cleared their chat. Under 140 chars."
+    };
+
     const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
     const themeSelectEl = document.getElementById("themeSelect");
     const customPromptEl = document.getElementById("customPrompt");
@@ -952,6 +978,7 @@
     const saveConfigBtn = document.getElementById("saveConfigBtn");
 
     let currentMode = "random";
+    const autoPromptValues = new Set(Object.values(THEME_PROMPTS));
 
     ALL_THEMES.forEach((t) => {
       const opt = document.createElement("option");
@@ -959,6 +986,14 @@
       opt.textContent = t;
       themeSelectEl.appendChild(opt);
     });
+
+    function fillPromptForTheme(theme, force = true) {
+      const template = THEME_PROMPTS[theme] || `Write one original quote about "${theme}". 1–2 sentences, under 140 chars.`;
+      const current = customPromptEl.value.trim();
+      if (force || !current || autoPromptValues.has(current)) {
+        customPromptEl.value = template;
+      }
+    }
 
     function setStudioStatus(msg, kind = "") {
       studioStatusEl.textContent = msg;
@@ -976,11 +1011,21 @@
     }
 
     modeButtons.forEach((btn) => {
-      btn.addEventListener("click", () => applyModeUI(btn.dataset.mode));
+      btn.addEventListener("click", () => {
+        applyModeUI(btn.dataset.mode);
+        if (btn.dataset.mode === "theme") {
+          fillPromptForTheme(themeSelectEl.value, false);
+          setStudioStatus(`Prompt loaded for: ${themeSelectEl.value}`);
+        }
+      });
     });
 
     themeSelectEl.addEventListener("change", () => {
-      if (currentMode === "theme") activeModeLabelEl.textContent = themeSelectEl.value;
+      if (currentMode === "theme") {
+        activeModeLabelEl.textContent = themeSelectEl.value;
+        fillPromptForTheme(themeSelectEl.value, true);
+        setStudioStatus(`Prompt updated for: ${themeSelectEl.value}`);
+      }
     });
 
     document.querySelectorAll(".preset-chip").forEach((chip) => {
@@ -988,6 +1033,7 @@
         const preset = chip.dataset.preset;
         themeSelectEl.value = preset;
         applyModeUI("theme");
+        fillPromptForTheme(preset, true);
         setStudioStatus(`Preset selected: ${preset}`);
       });
     });
