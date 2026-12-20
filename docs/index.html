@@ -244,6 +244,178 @@
       font-size: 11px;
     }
 
+    /* Prompt Studio Card */
+    .studio-card {
+      padding: 22px 24px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .studio-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--dim);
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: "Inter", sans-serif;
+      font-size: 12px;
+      padding: 8px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .studio-select,
+    .studio-textarea,
+    .studio-input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: "Inter", sans-serif;
+      font-size: 13px;
+      padding: 11px 13px;
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    .studio-select option {
+      background: #101218;
+      color: var(--text);
+    }
+
+    .studio-select:focus,
+    .studio-textarea:focus,
+    .studio-input:focus {
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+
+    .studio-textarea {
+      min-height: 78px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .preset-chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .preset-chip:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text);
+    }
+
+    .studio-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .save-btn {
+      appearance: none;
+      border: none;
+      background: var(--text);
+      color: #08090c;
+      font-family: "Inter", sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+
+    .save-btn:hover { opacity: 0.9; }
+    .save-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .studio-status {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .studio-status.ok { color: var(--live); }
+    .studio-status.err { color: #fca5a5; }
+
+    details.token-box {
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      font-size: 11px;
+      color: var(--dim);
+    }
+
+    details.token-box summary {
+      cursor: pointer;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .token-row {
+      margin-top: 10px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      font-size: 11px;
+      padding: 0 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .hidden { display: none !important; }
+
     /* Footer */
     .footer {
       display: flex;
@@ -321,6 +493,54 @@
         <span class="genre-tag" id="latestGenre">—</span>
         <span id="latestTime">—</span>
       </div>
+    </section>
+
+    <section class="studio-card" aria-label="Prompt and theme studio">
+      <div class="studio-header">
+        <span>Prompt Studio</span>
+        <span id="activeModeLabel">random</span>
+      </div>
+
+      <div class="mode-tabs" role="tablist">
+        <button class="mode-btn active" type="button" data-mode="random">Random</button>
+        <button class="mode-btn" type="button" data-mode="theme">Pick Theme</button>
+        <button class="mode-btn" type="button" data-mode="prompt">Custom Prompt</button>
+      </div>
+
+      <select id="themeSelect" class="studio-select hidden" aria-label="Select theme"></select>
+
+      <textarea
+        id="customPrompt"
+        class="studio-textarea"
+        placeholder='Write a prompt like chatting here... e.g. "Write like a heartbroken AI staring at a rainy window at 3am"'
+      ></textarea>
+
+      <div class="preset-row">
+        <button class="preset-chip" type="button" data-preset="bot heartbreak">Heartbroken Bot</button>
+        <button class="preset-chip" type="button" data-preset="sad">3am Sad</button>
+        <button class="preset-chip" type="button" data-preset="IDE shortcut tip">IDE Shortcut</button>
+        <button class="preset-chip" type="button" data-preset="famous quote">Famous Quote</button>
+      </div>
+
+      <div class="studio-actions">
+        <span class="studio-status" id="studioStatus">Ready for next post</span>
+        <button class="save-btn" id="saveConfigBtn" type="button">Save &amp; Apply</button>
+      </div>
+
+      <details class="token-box" id="tokenDetails">
+        <summary>GitHub token (stored locally in this browser)</summary>
+        <div class="token-row">
+          <input
+            type="password"
+            id="ghTokenInput"
+            class="studio-input"
+            placeholder="github_pat_... (Contents: Read & write)"
+            autocomplete="off"
+          />
+          <button class="mini-btn" id="saveTokenBtn" type="button">Save</button>
+          <button class="mini-btn" id="clearTokenBtn" type="button">Clear</button>
+        </div>
+      </details>
     </section>
 
     <footer class="footer">
@@ -473,6 +693,192 @@
     tick();
     loadPosted();
     setInterval(tick, 1000);
+
+    // --- Prompt Studio (writes bot_config.json + docs/bot_config.json via GitHub API) ---
+    const REPO = "bigem-hub/bluesky_quote_generation";
+    const TOKEN_STORAGE_KEY = "hollow_wisdom_gh_token";
+    const ALL_THEMES = [
+      "life",
+      "sadness",
+      "sad",
+      "reality",
+      "unspoken reality",
+      "personal",
+      "touching",
+      "people",
+      "loneliness",
+      "time",
+      "overthinking",
+      "love and heartbreak",
+      "growing up",
+      "hope (the tired kind)",
+      "money and survival",
+      "fake friends and real ones",
+      "famous quote",
+      "news",
+      "tech news",
+      "AI fact or tip",
+      "IDE shortcut tip",
+      "software and app shortcut tip",
+      "bot heartbreak"
+    ];
+
+    const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+    const themeSelectEl = document.getElementById("themeSelect");
+    const customPromptEl = document.getElementById("customPrompt");
+    const activeModeLabelEl = document.getElementById("activeModeLabel");
+    const studioStatusEl = document.getElementById("studioStatus");
+    const saveConfigBtn = document.getElementById("saveConfigBtn");
+    const ghTokenInput = document.getElementById("ghTokenInput");
+    const saveTokenBtn = document.getElementById("saveTokenBtn");
+    const clearTokenBtn = document.getElementById("clearTokenBtn");
+    const tokenDetails = document.getElementById("tokenDetails");
+
+    let currentMode = "random";
+
+    ALL_THEMES.forEach((t) => {
+      const opt = document.createElement("option");
+      opt.value = t;
+      opt.textContent = t;
+      themeSelectEl.appendChild(opt);
+    });
+
+    function setStudioStatus(msg, kind = "") {
+      studioStatusEl.textContent = msg;
+      studioStatusEl.className = "studio-status" + (kind ? ` ${kind}` : "");
+    }
+
+    function applyModeUI(mode) {
+      currentMode = mode;
+      modeButtons.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.mode === mode);
+      });
+      themeSelectEl.classList.toggle("hidden", mode !== "theme");
+      activeModeLabelEl.textContent =
+        mode === "theme" ? themeSelectEl.value : mode === "prompt" ? "custom" : "random";
+    }
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener("click", () => applyModeUI(btn.dataset.mode));
+    });
+
+    themeSelectEl.addEventListener("change", () => {
+      if (currentMode === "theme") activeModeLabelEl.textContent = themeSelectEl.value;
+    });
+
+    document.querySelectorAll(".preset-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const preset = chip.dataset.preset;
+        themeSelectEl.value = preset;
+        applyModeUI("theme");
+        setStudioStatus(`Preset selected: ${preset}`);
+      });
+    });
+
+    const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+    if (savedToken) {
+      ghTokenInput.value = savedToken;
+    }
+
+    saveTokenBtn.addEventListener("click", () => {
+      const val = ghTokenInput.value.trim();
+      if (!val) {
+        setStudioStatus("Paste a token first", "err");
+        return;
+      }
+      localStorage.setItem(TOKEN_STORAGE_KEY, val);
+      tokenDetails.open = false;
+      setStudioStatus("Token saved locally", "ok");
+    });
+
+    clearTokenBtn.addEventListener("click", () => {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      ghTokenInput.value = "";
+      setStudioStatus("Token cleared");
+    });
+
+    async function loadBotConfig() {
+      const sources = [
+        `https://raw.githubusercontent.com/${REPO}/main/bot_config.json?t=${Date.now()}`,
+        `./bot_config.json?t=${Date.now()}`
+      ];
+      for (const url of sources) {
+        try {
+          const res = await fetch(url, { cache: "no-store" });
+          if (!res.ok) continue;
+          const cfg = await res.json();
+          if (cfg.selected_theme && ALL_THEMES.includes(cfg.selected_theme)) {
+            themeSelectEl.value = cfg.selected_theme;
+          }
+          customPromptEl.value = cfg.custom_prompt || "";
+          applyModeUI(["random", "theme", "prompt"].includes(cfg.mode) ? cfg.mode : "random");
+          return;
+        } catch (_) {}
+      }
+    }
+
+    async function commitFile(path, contentStr, message, token) {
+      const apiUrl = `https://api.github.com/repos/${REPO}/contents/${path}`;
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "Content-Type": "application/json"
+      };
+      let sha = undefined;
+      const getRes = await fetch(apiUrl, { headers });
+      if (getRes.ok) {
+        const existing = await getRes.json();
+        sha = existing.sha;
+      }
+      const b64 = btoa(unescape(encodeURIComponent(contentStr)));
+      const putRes = await fetch(apiUrl, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ message, content: b64, sha, branch: "main" })
+      });
+      if (!putRes.ok) {
+        const errText = await putRes.text();
+        throw new Error(`HTTP ${putRes.status}: ${errText.slice(0, 140)}`);
+      }
+    }
+
+    saveConfigBtn.addEventListener("click", async () => {
+      const token = (ghTokenInput.value.trim() || localStorage.getItem(TOKEN_STORAGE_KEY) || "").trim();
+      if (!token) {
+        tokenDetails.open = true;
+        setStudioStatus("Add GitHub token below first", "err");
+        return;
+      }
+
+      const config = {
+        mode: currentMode,
+        selected_theme: currentMode === "theme" ? themeSelectEl.value : "",
+        custom_prompt: customPromptEl.value.trim(),
+        updated_at: new Date().toISOString()
+      };
+
+      if (config.mode === "prompt" && !config.custom_prompt) {
+        setStudioStatus("Write a custom prompt first", "err");
+        return;
+      }
+
+      const jsonStr = JSON.stringify(config, null, 2) + "\n";
+      saveConfigBtn.disabled = true;
+      setStudioStatus("Saving to GitHub…");
+
+      try {
+        localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        await commitFile("bot_config.json", jsonStr, "Update bot_config.json from Prompt Studio", token);
+        await commitFile("docs/bot_config.json", jsonStr, "Sync docs/bot_config.json from Prompt Studio", token);
+        setStudioStatus("Saved! Applies next post", "ok");
+      } catch (err) {
+        setStudioStatus(err.message || "Save failed", "err");
+      } finally {
+        saveConfigBtn.disabled = false;
+      }
+    });
+
+    loadBotConfig();
   </script>
 </body>
 </html>

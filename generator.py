@@ -303,13 +303,40 @@ def _fetch_rss_headlines(feed_urls: list[str], limit: int = 6) -> list[str]:
     return headlines[:limit]
 
 
+BOT_CONFIG_PATH = Path(__file__).resolve().parent / "bot_config.json"
+
+
+def load_bot_config() -> dict:
+    """Load optional live theme/prompt overrides from bot_config.json."""
+    if not BOT_CONFIG_PATH.exists():
+        return {"mode": "random", "selected_theme": "", "custom_prompt": ""}
+    try:
+        data = json.loads(BOT_CONFIG_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return {
+                "mode": str(data.get("mode", "random")).strip().lower(),
+                "selected_theme": str(data.get("selected_theme", "")).strip(),
+                "custom_prompt": str(data.get("custom_prompt", "")).strip(),
+            }
+    except Exception as exc:
+        print(f"Could not read {BOT_CONFIG_PATH.name}: {exc}")
+    return {"mode": "random", "selected_theme": "", "custom_prompt": ""}
+
+
 def _build_prompt(
     theme: str,
     recent_quotes: list[str],
     feedback: str | None = None,
     headlines: list[str] | None = None,
+    custom_prompt: str = "",
 ) -> str:
-    if theme == "famous quote":
+    if theme == "custom prompt" and custom_prompt:
+        parts = [
+            f"User custom instruction:\n{custom_prompt}\n\n"
+            "Write ONE original post following the user's instruction above. "
+            "Must be strictly under 140 characters, 1 or 2 sentences, no hashtags, no links, max 1 emoji."
+        ]
+    elif theme == "famous quote":
         parts = [
             "Chosen theme: \"famous quote\".\n"
             "Share one real, accurately attributed short quote from a famous writer, philosopher, poet, "
@@ -372,6 +399,8 @@ def _build_prompt(
             "Keep it cool, a little sad, darkly funny, 1 or 2 sentences, strictly under 140 characters, "
             "no hashtags, no links, max 1 emoji."
         ]
+    if custom_prompt and theme != "custom prompt":
+        parts.append(f"Additional style direction from the user:\n{custom_prompt}")
     if recent_quotes:
         formatted = "\n".join(f"- {q}" for q in recent_quotes)
         parts.append("Do not repeat or resemble these previous posts:\n" + formatted)
@@ -571,7 +600,19 @@ def generate_quote(
     """
     past_quotes = extract_quote_texts(history)
     recent_quotes = past_quotes[-HISTORY_LIMIT:]
-    chosen_theme = pick_theme(history, theme)
+    config = load_bot_config()
+    cfg_mode = config["mode"]
+    cfg_theme = config["selected_theme"]
+    cfg_prompt = config["custom_prompt"]
+
+    if theme:
+        chosen_theme = theme
+    elif cfg_mode == "prompt" and cfg_prompt:
+        chosen_theme = "custom prompt"
+    elif cfg_mode == "theme" and cfg_theme:
+        chosen_theme = cfg_theme
+    else:
+        chosen_theme = pick_theme(history, theme)
 
     headlines: list[str] = []
     if chosen_theme == "news":
@@ -598,7 +639,11 @@ def generate_quote(
                 f"(attempt {attempt}/{max_attempts}, genre: {chosen_theme})..."
             )
             prompt = _build_prompt(
-                chosen_theme, recent_quotes, feedback=feedback, headlines=headlines
+                chosen_theme,
+                recent_quotes,
+                feedback=feedback,
+                headlines=headlines,
+                custom_prompt=cfg_prompt,
             )
             try:
                 raw_text = call_fn(prompt)
