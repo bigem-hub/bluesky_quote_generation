@@ -825,6 +825,103 @@
       white-space: nowrap;
     }
 
+    /* Preview draft & stats */
+    .studio-btn-group {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .preview-box {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .preview-text {
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 19px;
+      line-height: 1.35;
+      color: var(--text);
+    }
+
+    .preview-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-tile {
+      padding: 11px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .stat-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--dim);
+    }
+
+    .bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .bar-track {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: rgba(110, 231, 183, 0.65);
+    }
+
     /* Footer */
     .footer {
       display: flex;
@@ -983,7 +1080,18 @@
 
       <div class="studio-actions">
         <span class="studio-status" id="studioStatus">Ready for next post</span>
-        <button class="save-btn" id="saveConfigBtn" type="button">Save &amp; Apply</button>
+        <div class="studio-btn-group">
+          <button class="post-now-btn" id="previewBtn" type="button">Preview</button>
+          <button class="save-btn" id="saveConfigBtn" type="button">Save &amp; Apply</button>
+        </div>
+      </div>
+
+      <div class="preview-box hidden" id="previewBox">
+        <div class="preview-text" id="previewText"></div>
+        <div class="preview-meta">
+          <span id="previewMeta">draft</span>
+          <button type="button" class="copy-btn" id="copyPreviewBtn">Copy</button>
+        </div>
       </div>
     </section>
 
@@ -1018,10 +1126,40 @@
       </div>
     </section>
 
+    <section class="studio-card" aria-label="Insights and stats">
+      <div class="studio-header">
+        <span>Insights</span>
+        <span>last 15 posts</span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <span class="stat-num" id="statImages">—</span>
+          <span class="stat-lbl">With image</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-num" id="statAvgLen">—</span>
+          <span class="stat-lbl">Avg chars</span>
+        </div>
+        <div class="stat-tile">
+          <span class="stat-num" id="statTopAi">—</span>
+          <span class="stat-lbl">Top AI</span>
+        </div>
+      </div>
+
+      <div class="bar-list" id="themeBars">
+        <span class="studio-status">Stats appear after posts load.</span>
+      </div>
+    </section>
+
     <section class="studio-card" aria-label="Recent published posts">
       <div class="studio-header">
         <span>Recent Posts</span>
-        <span id="historyCountLabel">0 shown</span>
+        <div class="header-right">
+          <span id="historyCountLabel">0 shown</span>
+          <button type="button" class="copy-btn" id="exportJsonBtn">JSON</button>
+          <button type="button" class="copy-btn" id="exportCsvBtn">CSV</button>
+        </div>
       </div>
 
       <input
@@ -1038,7 +1176,7 @@
     </section>
 
     <footer class="footer">
-      <span>Bluesky auto-upload schedule</span>
+      <span>Synced · Vercel &amp; Netlify</span>
       <a href="https://github.com/bigem-hub/bluesky_quote_generation/actions" target="_blank" rel="noreferrer">View Actions ↗</a>
     </footer>
   </main>
@@ -1707,6 +1845,7 @@
       });
 
       historyCountLabelEl.textContent = `${filtered.length} shown`;
+      renderInsights();
       historyListEl.innerHTML = "";
       if (!filtered.length) {
         const empty = document.createElement("span");
@@ -1751,6 +1890,135 @@
     }
 
     historySearchEl.addEventListener("input", renderHistory);
+
+    // --- Preview Draft, Insights Stats, and JSON/CSV Export ---
+    const previewBtn = document.getElementById("previewBtn");
+    const previewBoxEl = document.getElementById("previewBox");
+    const previewTextEl = document.getElementById("previewText");
+    const previewMetaEl = document.getElementById("previewMeta");
+    const copyPreviewBtn = document.getElementById("copyPreviewBtn");
+    const statImagesEl = document.getElementById("statImages");
+    const statAvgLenEl = document.getElementById("statAvgLen");
+    const statTopAiEl = document.getElementById("statTopAi");
+    const themeBarsEl = document.getElementById("themeBars");
+    const exportJsonBtn = document.getElementById("exportJsonBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+
+    let lastPreviewText = "";
+
+    copyPreviewBtn.addEventListener("click", () => copyTextWithFeedback(lastPreviewText, copyPreviewBtn));
+
+    previewBtn.addEventListener("click", async () => {
+      previewBtn.disabled = true;
+      setStudioStatus("Generating preview…");
+      try {
+        const res = await fetch("/api/preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: currentMode,
+            selected_theme: themeSelectEl.value,
+            custom_prompt: customPromptEl.value.trim()
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          showAuth("Session expired. Enter your 6-digit code.");
+          return;
+        }
+        if (!res.ok) {
+          setStudioStatus(data.error || "Preview failed", "err");
+          return;
+        }
+        lastPreviewText = String(data.text || "");
+        previewTextEl.textContent = `“${lastPreviewText}”`;
+        previewMetaEl.textContent = `${data.provider || "ai"} · ${lastPreviewText.length} chars`;
+        previewBoxEl.classList.remove("hidden");
+        setStudioStatus("Draft preview ready", "ok");
+      } catch (err) {
+        setStudioStatus(err.message || "Preview failed", "err");
+      } finally {
+        previewBtn.disabled = false;
+      }
+    });
+
+    function renderInsights() {
+      const items = recentPostsCache.filter((p) => p && p.quote);
+      if (!items.length) return;
+
+      const imgCount = items.filter((p) => Boolean(p.image_source)).length;
+      const imgPct = Math.round((imgCount / items.length) * 100);
+      const avgLen = Math.round(items.reduce((sum, p) => sum + String(p.quote).length, 0) / items.length);
+
+      const aiCounts = {};
+      const themeCounts = {};
+      items.forEach((p) => {
+        const ai = String(p.source || "unknown").split(" ")[0].toLowerCase();
+        aiCounts[ai] = (aiCounts[ai] || 0) + 1;
+        const theme = String(p.theme || "other").split("(")[0].trim();
+        themeCounts[theme] = (themeCounts[theme] || 0) + 1;
+      });
+
+      const topAi = Object.entries(aiCounts).sort((a, b) => b[1] - a[1])[0];
+      statImagesEl.textContent = `${imgPct}%`;
+      statAvgLenEl.textContent = String(avgLen);
+      statTopAiEl.textContent = topAi ? topAi[0] : "—";
+
+      const topThemes = Object.entries(themeCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+      const maxCount = topThemes.length ? topThemes[0][1] : 1;
+      themeBarsEl.innerHTML = "";
+      topThemes.forEach(([name, count]) => {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+
+        const top = document.createElement("div");
+        top.className = "bar-top";
+        const left = document.createElement("span");
+        left.textContent = name;
+        const right = document.createElement("span");
+        right.textContent = String(count);
+        top.appendChild(left);
+        top.appendChild(right);
+
+        const track = document.createElement("div");
+        track.className = "bar-track";
+        const fill = document.createElement("div");
+        fill.className = "bar-fill";
+        fill.style.width = `${Math.round((count / maxCount) * 100)}%`;
+        track.appendChild(fill);
+
+        row.appendChild(top);
+        row.appendChild(track);
+        themeBarsEl.appendChild(row);
+      });
+    }
+
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    exportJsonBtn.addEventListener("click", () => {
+      if (!recentPostsCache.length) return;
+      downloadFile("hollow-wisdom-posts.json", JSON.stringify(recentPostsCache, null, 2), "application/json");
+    });
+
+    exportCsvBtn.addEventListener("click", () => {
+      if (!recentPostsCache.length) return;
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const header = "timestamp,theme,source,image_source,quote";
+      const rows = recentPostsCache.map((p) =>
+        [p.timestamp, p.theme, p.source, p.image_source || "", p.quote].map(esc).join(",")
+      );
+      downloadFile("hollow-wisdom-posts.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+    });
 
     checkSession();
   </script>
