@@ -51,6 +51,7 @@ THEMES = [
     "AI fact or tip",
     "IDE shortcut tip",
     "software and app shortcut tip",
+    "bot heartbreak",
 ]
 
 NEWS_RSS_FEEDS = [
@@ -347,6 +348,14 @@ def _build_prompt(
             "Share one real, accurate keyboard shortcut tip for a popular app or OS (e.g., Chrome, Figma, Photoshop, "
             "Slack, Discord, Notion, Excel, Windows, macOS, or Terminal). Include Windows/Mac keys when helpful. "
             "1 or 2 sentences, strictly under 140 characters, no hashtags, no links, max 1 emoji."
+        ]
+    elif theme == "bot heartbreak":
+        parts = [
+            'Chosen theme: "bot heartbreak".\n'
+            "Write one original quote from the perspective of a self-aware bot/AI nursing a heartbreak. "
+            "Cool, understated, a little sad, darkly funny—like a bot quietly realizing it still remembers "
+            "someone who already cleared their chat history. 1 or 2 sentences, strictly under 140 characters, "
+            "no hashtags, no links, max 1 emoji."
         ]
     elif theme in ("sad", "personal", "touching", "unspoken reality"):
         parts = [
