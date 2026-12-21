@@ -1365,6 +1365,7 @@
       <div class="current-theme-bar" style="padding: 8px 11px;">
         <span class="current-theme-label">System</span>
         <span class="studio-status" id="systemHealthText">Checking…</span>
+        <button class="post-now-btn" id="systemForcePostBtn" type="button" style="display:none;">Force Post</button>
       </div>
 
       <label class="toggle-row" for="includeImageToggle">
@@ -1674,12 +1675,12 @@
     let lastPollMs = 0;
     let isPolling = false;
 
-    // Self-healing watchdog: if the bot goes 12+ minutes overdue while this
-    // page is open, re-trigger the GitHub workflow automatically. Rate-limited
-    // via localStorage so multiple tabs can't spam triggers; main.py's dedupe
-    // gate (and the workflow concurrency group) make a redundant trigger safe.
-    const WATCHDOG_OVERDUE_MS = 12 * 60 * 1000;
-    const WATCHDOG_RETRY_MS = 15 * 60 * 1000;
+    // Self-healing watchdog: if the bot goes overdue while this page is open,
+    // re-trigger the GitHub workflow automatically. Uses force=true so it
+    // bypasses the dedupe gate (the gate is the safety net against double-posts).
+    // Rate-limited via localStorage so multiple tabs can't spam triggers.
+    const WATCHDOG_OVERDUE_MS = 10 * 60 * 1000;  // trigger as soon as 10-min slot is missed
+    const WATCHDOG_RETRY_MS = 5 * 60 * 1000;     // retry every 5 min while still delayed
     let watchdogBusy = false;
 
     async function watchdogCheck(nowMs) {
@@ -1696,14 +1697,21 @@
         const res = await fetch("/api/trigger", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
+          // force=true bypasses main.py's dedupe gate (watchdog is intentionally
+          // re-triggering a delayed post).
+          body: JSON.stringify({ force: true }),
         });
         if (res.ok) {
           postNowStatusEl.textContent = "Auto-retriggered the delayed post…";
           postNowStatusEl.className = "studio-status ok";
+        } else if (res.status === 401) {
+          // Not authenticated: don't block the cooldown; the Force Post button
+          // will prompt login when clicked.
+          postNowStatusEl.textContent = "Sign in to auto-retrigger delayed posts.";
+          postNowStatusEl.className = "studio-status err";
         }
       } catch (_) {
-        // Network/401: cooldown already recorded; next attempt in 15 min.
+        // Network error: cooldown already recorded; next attempt in 5 min.
       } finally {
         watchdogBusy = false;
       }
@@ -1728,9 +1736,8 @@
           statusLabelEl.textContent = overdueSec < 120 ? "Waiting for post" : "Delayed · tap Post Now";
         }
         ringEl.style.strokeDashoffset = "0";
-        if (overdueSec >= 720) {
-          watchdogCheck(nowMs).catch(() => {});
-        }
+        // Auto-retrigger as soon as the 10-minute slot is missed.
+        watchdogCheck(nowMs).catch(() => {});
       } else {
         const remainingMs = Math.max(0, nextMs - nowMs);
         const totalSec = Math.ceil(remainingMs / 1000);
@@ -2351,6 +2358,46 @@
       }
     });
 
+    // One-click Force Post from the System health badge when the bot is overdue.
+    const systemForcePostBtn = document.getElementById("systemForcePostBtn");
+    if (systemForcePostBtn) {
+      systemForcePostBtn.addEventListener("click", async () => {
+        systemForcePostBtn.disabled = true;
+        systemForcePostBtn.textContent = "Posting…";
+        try {
+          const res = await fetch("/api/trigger", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ force: true }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            showAuth("Session expired. Enter your 6-digit code to force post.");
+            systemForcePostBtn.disabled = false;
+            systemForcePostBtn.textContent = "Force Post";
+            return;
+          }
+          if (!res.ok) {
+            systemForcePostBtn.textContent = "Failed";
+            setTimeout(() => {
+              systemForcePostBtn.textContent = "Force Post";
+              systemForcePostBtn.disabled = false;
+            }, 2000);
+            return;
+          }
+          systemForcePostBtn.textContent = "Posted!";
+          setTimeout(() => { systemForcePostBtn.style.display = "none"; }, 1500);
+          setTimeout(() => loadPosted(), 35000);
+        } catch (err) {
+          systemForcePostBtn.textContent = "Error";
+          setTimeout(() => {
+            systemForcePostBtn.textContent = "Force Post";
+            systemForcePostBtn.disabled = false;
+          }, 2000);
+        }
+      });
+    }
+
     function renderHistory() {
       const q = (historySearchEl.value || "").trim().toLowerCase();
       const filtered = recentPostsCache.filter((item) => {
@@ -2945,6 +2992,18 @@
       const state = sinceMin === null ? "syncing" : sinceMin <= 15 ? "healthy" : "delayed";
       systemHealthTextEl.textContent = `${state} · ${ms}ms · ${recentPostsCache.length} loaded`;
       systemHealthTextEl.className = "studio-status " + (state === "healthy" ? "ok" : state === "delayed" ? "err" : "");
+
+      // Show a one-click Force Post button when the bot is overdue, so opening
+      // the dashboard lets you unblock posting immediately.
+      const forceBtn = document.getElementById("systemForcePostBtn");
+      if (forceBtn) {
+        if (state === "delayed") {
+          forceBtn.textContent = sinceMin > 60 ? `Force Post (${sinceMin}m overdue)` : "Force Post";
+          forceBtn.style.display = "inline-block";
+        } else {
+          forceBtn.style.display = "none";
+        }
+      }
     };
 
     // 3. Duplicate / Length Checker
