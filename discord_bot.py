@@ -64,7 +64,11 @@ def _build_quote_payload() -> tuple[str, bytes | None, dict]:
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
     cfg = load_config()
     if cfg.get("include_image", True):
-        image_bytes, image_source, _image_alt, has_overlay = generate_image(quote, theme)
+        try:
+            image_bytes, image_source, _image_alt, has_overlay = generate_image(quote, theme)
+        except Exception as exc:
+            print(f"Image generation failed ({exc}); posting text-only.")
+            image_bytes, image_source, has_overlay = None, None, False
     else:
         print("Image generation disabled in Prompt Studio (text-only mode).")
         image_bytes, image_source, has_overlay = None, None, False

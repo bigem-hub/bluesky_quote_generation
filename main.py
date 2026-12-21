@@ -132,7 +132,13 @@ def main() -> int:
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
     cfg = load_config()
     if cfg.get("include_image", True):
-        image_bytes, image_source, image_alt, has_overlay = generate_image(quote, theme)
+        try:
+            image_bytes, image_source, image_alt, has_overlay = generate_image(quote, theme)
+        except Exception as exc:
+            # Never let an image failure block the text quote. Post text-only
+            # when every image provider is out of quota / down / unreachable.
+            print(f"Image generation failed ({exc}); posting text-only.")
+            image_bytes, image_source, image_alt, has_overlay = None, None, "", False
     else:
         print("Image generation disabled in Prompt Studio (text-only mode).")
         image_bytes, image_source, image_alt, has_overlay = None, None, "", False
