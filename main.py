@@ -47,6 +47,9 @@ def save_posted(path: Path, history: list[dict | str]) -> None:
 
 POST_INTERVAL_SECONDS = 10 * 60
 MAX_WAIT_SECONDS = 120
+# Even FORCE_POST=true posts respect a minimum cooldown so overlapping
+# triggers (watchdog + Post Now + manual dispatch) can't rapid-fire duplicates.
+FORCE_MIN_INTERVAL_SECONDS = 120
 BLUESKY_MAX_POST_LENGTH = 300
 ENGAGEMENT_PROBABILITY = 0.45
 
@@ -104,14 +107,22 @@ def should_skip_run(history: list[dict | str]) -> bool:
 
     Applies to EVERY trigger event, not just `schedule`, so overlapping triggers
     (offset cron + Discord dispatcher + Post Now button) can never double-post.
-    Set FORCE_POST=true to bypass the gate entirely.
+    Set FORCE_POST=true to bypass the normal 9-minute gate, but even forced
+    posts respect a 2-minute minimum cooldown to prevent rapid-fire duplicates.
     """
-    if os.environ.get("FORCE_POST", "").strip().lower() in {"1", "true", "yes"}:
-        return False
     last_dt = _latest_bluesky_dt(history)
     if last_dt is None:
         return False
     elapsed = (datetime.now(timezone.utc) - last_dt).total_seconds()
+    if os.environ.get("FORCE_POST", "").strip().lower() in {"1", "true", "yes"}:
+        if 0 <= elapsed < FORCE_MIN_INTERVAL_SECONDS:
+            event = os.environ.get("GITHUB_EVENT_NAME", "").strip() or "manual"
+            print(
+                f"Skipping force {event} run: last Bluesky post was {int(elapsed)}s ago "
+                f"(minimum {FORCE_MIN_INTERVAL_SECONDS}s cooldown)."
+            )
+            return True
+        return False
     if 0 <= elapsed < (POST_INTERVAL_SECONDS - 60):
         event = os.environ.get("GITHUB_EVENT_NAME", "").strip() or "manual"
         print(

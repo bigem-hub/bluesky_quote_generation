@@ -19,6 +19,9 @@ from pathlib import Path
 
 POST_INTERVAL_SECONDS = 600
 DUE_AFTER_SECONDS = POST_INTERVAL_SECONDS - 60  # same 540s threshold as main.should_skip_run
+# Even FORCE_POST=true posts respect a minimum cooldown to prevent
+# rapid-fire duplicates from overlapping triggers.
+FORCE_MIN_INTERVAL_SECONDS = 120
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -89,10 +92,17 @@ def _pick_bluesky_dt(rows: list) -> datetime | None:
 
 
 def main() -> int:
+    last_dt = _latest_timestamp()
     if os.environ.get("FORCE_POST", "").strip().lower() in {"1", "true", "yes"}:
+        # Even force posts respect a minimum cooldown to prevent rapid-fire
+        # duplicates from overlapping triggers.
+        if last_dt is not None:
+            elapsed = (datetime.now(timezone.utc) - last_dt).total_seconds()
+            if 0 <= elapsed < FORCE_MIN_INTERVAL_SECONDS:
+                print("false")
+                return 0
         print("true")
         return 0
-    last_dt = _latest_timestamp()
     if last_dt is None:
         print("true")  # unknown history -> post rather than stall
         return 0
