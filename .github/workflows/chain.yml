@@ -1,0 +1,45 @@
+name: Post Chain
+
+# GitHub throttles `schedule` triggers heavily (this repo saw ~7 runs in 21
+# hours instead of 144). Each completed post run schedules the next one itself,
+# so posting stays on the 10-minute cadence even when cron stays silent.
+#
+# The cron entries in post.yml remain as a backup; post.yml's due-gate makes a
+# duplicate trigger harmless (it skips in seconds without posting).
+
+on:
+  workflow_run:
+    workflows: ["Bluesky Quote Bot"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: post-chain
+  # Only the newest chain matters: if cron or a manual trigger finishes runs
+  # while a chain job is sleeping, the new chain supersedes it instead of two
+  # chains racing to dispatch.
+  cancel-in-progress: true
+
+jobs:
+  schedule-next-post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Wait for next 10-minute slot, then dispatch post.yml
+        env:
+          # PAT is preferred: a dispatch made with GITHUB_TOKEN can be ignored
+          # by GitHub's "token-triggered events" rule. Falls back to the
+          # built-in token when the secret is absent.
+          GH_TOKEN: ${{ secrets.GITHUB_ACTION_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 scripts/chain_next.py

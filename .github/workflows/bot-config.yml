@@ -1,0 +1,55 @@
+name: Admin - Set Bot Config
+
+# Fixes the Supabase bot_config row (which overrides bot_config.json at
+# runtime). Needed because SUPABASE_SERVICE_ROLE_KEY only exists in repo
+# secrets, so the row can't be patched from a developer machine.
+#
+# Run from the Actions tab: Actions -> "Admin - Set Bot Config" -> Run workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      include_image:
+        description: "Generate an image with each quote"
+        required: false
+        type: choice
+        default: "true"
+        options: ["true", "false", "unchanged"]
+      mode:
+        description: "Quote mode"
+        required: false
+        type: choice
+        default: "unchanged"
+        options: ["unchanged", "random", "theme", "prompt"]
+      theme:
+        description: "Theme (only used when mode=theme)"
+        required: false
+        type: string
+        default: ""
+      prompt:
+        description: "Custom prompt (only used when mode=prompt)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  set-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upsert bot_config in Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          CFG_INCLUDE_IMAGE: ${{ inputs.include_image == 'unchanged' && '' || inputs.include_image }}
+          CFG_MODE: ${{ inputs.mode == 'unchanged' && '' || inputs.mode }}
+          CFG_THEME: ${{ inputs.theme }}
+          CFG_PROMPT: ${{ inputs.prompt }}
+        run: python3 scripts/set_config.py
