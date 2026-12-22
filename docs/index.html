@@ -48,6 +48,36 @@
         radial-gradient(600px circle at 50% 0%, rgba(56, 189, 248, 0.09), transparent 60%);
     }
 
+    body[data-ui-theme="sunset"] {
+      --bg: #120a0f;
+      --surface: rgba(255, 176, 122, 0.045);
+      --border: rgba(255, 176, 122, 0.16);
+      --text: #fff1e6;
+      --muted: #c79b8b;
+      --dim: #7d5c55;
+      --accent: #fb923c;
+      --ring-track: rgba(251, 146, 60, 0.14);
+      --live: #fb7185;
+      background-image:
+        radial-gradient(700px circle at 50% 0%, rgba(251, 113, 133, 0.14), transparent 62%),
+        radial-gradient(500px circle at 50% 100%, rgba(251, 146, 60, 0.08), transparent 60%);
+    }
+
+    body[data-ui-theme="forest"] {
+      --bg: #07110c;
+      --surface: rgba(134, 239, 172, 0.04);
+      --border: rgba(134, 239, 172, 0.13);
+      --text: #ecfdf3;
+      --muted: #86a894;
+      --dim: #4e6b59;
+      --accent: #86efac;
+      --ring-track: rgba(134, 239, 172, 0.13);
+      --live: #34d399;
+      background-image:
+        radial-gradient(700px circle at 50% 0%, rgba(52, 211, 153, 0.1), transparent 62%),
+        radial-gradient(500px circle at 50% 100%, rgba(16, 185, 129, 0.06), transparent 60%);
+    }
+
     .theme-swatches {
       display: flex;
       align-items: center;
@@ -72,6 +102,8 @@
     .swatch[data-ui-theme="midnight"] { background: #14171f; }
     .swatch[data-ui-theme="ocean"] { background: #0c2440; }
     .swatch[data-ui-theme="paper"] { background: #ebe5d8; }
+    .swatch[data-ui-theme="sunset"] { background: linear-gradient(135deg, #fb923c, #fb7185); }
+    .swatch[data-ui-theme="forest"] { background: linear-gradient(135deg, #34d399, #166534); }
 
     .star-btn.saved {
       color: #facc15;
@@ -1216,9 +1248,322 @@
       .timer-card { padding: 38px 20px 30px; }
       .quote-text { font-size: 20px; }
     }
+
+    /* ================= Fun UI layer (visual polish + extras) ================= */
+    .aurora {
+      position: fixed;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .shell,
+    .auth-screen {
+      position: relative;
+      z-index: 1;
+    }
+
+    .aurora-blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.16;
+      will-change: transform;
+      animation: auroraFloat 18s ease-in-out infinite alternate;
+    }
+
+    .aurora-blob.b1 {
+      width: 42vmax;
+      height: 42vmax;
+      top: -14vmax;
+      left: -10vmax;
+      background: var(--live);
+    }
+
+    .aurora-blob.b2 {
+      width: 36vmax;
+      height: 36vmax;
+      top: 30%;
+      right: -14vmax;
+      background: var(--accent);
+      animation-duration: 24s;
+      animation-delay: -6s;
+      opacity: 0.12;
+    }
+
+    .aurora-blob.b3 {
+      width: 30vmax;
+      height: 30vmax;
+      bottom: -12vmax;
+      left: 20%;
+      background: var(--live);
+      animation-duration: 30s;
+      animation-delay: -12s;
+      opacity: 0.09;
+    }
+
+    @keyframes auroraFloat {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(4vmax, 3vmax, 0) scale(1.12); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .aurora-blob { animation: none; }
+    }
+
+    .fun-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      margin-top: -16px;
+    }
+
+    .fun-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 999px;
+      padding: 5px 11px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .ring-wrap.ring-hot .ring-progress {
+      stroke: var(--live);
+      filter: drop-shadow(0 0 6px var(--live));
+    }
+
+    .ring-wrap.ring-hot .countdown {
+      text-shadow: 0 0 22px rgba(110, 231, 183, 0.35);
+    }
+
+    @keyframes quotePop {
+      0% { opacity: 0; transform: translateY(8px) scale(0.985); }
+      100% { opacity: 1; transform: none; }
+    }
+
+    .quote-text.quote-pop {
+      animation: quotePop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .fun-sub {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .battle-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 440px) {
+      .battle-grid { grid-template-columns: 1fr; }
+    }
+
+    .battle-quote {
+      appearance: none;
+      text-align: left;
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 16px;
+      line-height: 1.35;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      cursor: pointer;
+      min-height: 92px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .battle-quote:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--live);
+    }
+
+    .battle-quote.winner {
+      border-color: var(--live);
+      box-shadow: 0 0 0 1px var(--live) inset;
+    }
+
+    .battle-quote:disabled {
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    .word-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px 11px;
+      align-items: baseline;
+      min-height: 48px;
+    }
+
+    .word-cloud button {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: "Instrument Serif", Georgia, serif;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 8px;
+      transition: color 0.15s ease, transform 0.15s ease;
+      line-height: 1.1;
+    }
+
+    .word-cloud button:hover {
+      color: var(--live);
+      transform: translateY(-1px) scale(1.04);
+    }
+
+    .heat-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 4px;
+    }
+
+    .heat-tile {
+      height: 20px;
+      border-radius: 5px;
+      background: var(--ring-track);
+      border: 1px solid var(--border);
+    }
+
+    .heat-tile.on {
+      background: var(--live);
+      opacity: 0.85;
+      box-shadow: 0 0 10px rgba(110, 231, 183, 0.25);
+    }
+
+    .heat-tile.now {
+      outline: 1px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .heat-legend {
+      display: flex;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--dim);
+    }
+
+    .badge-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (max-width: 440px) {
+      .badge-grid { grid-template-columns: 1fr; }
+    }
+
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 11px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+      opacity: 0.45;
+      filter: grayscale(1);
+      transition: opacity 0.2s ease, filter 0.2s ease, border-color 0.2s ease;
+    }
+
+    .badge.unlocked {
+      opacity: 1;
+      filter: none;
+      border-color: var(--live);
+    }
+
+    .badge-icon {
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .badge-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .badge-title {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .badge-desc {
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .toast-stack {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 200;
+      pointer-events: none;
+      width: max-content;
+      max-width: 92vw;
+    }
+
+    .toast {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      animation: toastIn 0.25s ease;
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.96); }
+      to { opacity: 1; transform: none; }
+    }
+
+    .toast.out {
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 150;
+    }
   </style>
 </head>
 <body>
+  <div class="aurora" aria-hidden="true">
+    <span class="aurora-blob b1"></span>
+    <span class="aurora-blob b2"></span>
+    <span class="aurora-blob b3"></span>
+  </div>
   <div class="ambient-bar" aria-hidden="true"><div class="ambient-fill" id="ambientFill"></div></div>
   <button type="button" id="backTopBtn" class="back-top-btn" title="Back to top">↑</button>
   <section id="authScreen" class="auth-screen" aria-label="Authentication">
@@ -1255,11 +1600,19 @@
           <button type="button" class="swatch active" data-ui-theme="midnight" title="Midnight"></button>
           <button type="button" class="swatch" data-ui-theme="ocean" title="Ocean"></button>
           <button type="button" class="swatch" data-ui-theme="paper" title="Paper"></button>
+          <button type="button" class="swatch" data-ui-theme="sunset" title="Sunset"></button>
+          <button type="button" class="swatch" data-ui-theme="forest" title="Forest"></button>
         </div>
         <button type="button" id="guideBtn" class="lock-btn">Guide</button>
         <button type="button" id="lockBtn" class="lock-btn">Lock</button>
       </div>
     </header>
+
+    <div class="fun-bar" aria-live="polite">
+      <span class="fun-pill" id="greetingChip">☕ Hello</span>
+      <span class="fun-pill" id="streakChip" title="Consecutive on-time posts">🔥 Streak —</span>
+      <span class="fun-pill" id="vibeChip" title="Mood of the latest quote">✨ Vibe —</span>
+    </div>
 
     <section class="timer-card" aria-label="Next Bluesky post countdown">
       <div class="ring-wrap">
@@ -1461,6 +1814,62 @@
       </div>
     </section>
 
+    <section class="studio-card" aria-label="Quote battle">
+      <div class="studio-header">
+        <span>⚔️ Quote Battle</span>
+        <span id="battleRecord">0 votes</span>
+      </div>
+      <p class="fun-sub">Which line hits harder? Tap the winner — your picks build a local hall of fame.</p>
+      <div class="battle-grid">
+        <button type="button" class="battle-quote" id="battleA">Tap “New matchup” to start.</button>
+        <button type="button" class="battle-quote" id="battleB">—</button>
+      </div>
+      <div class="studio-actions">
+        <span class="studio-status" id="battleStatus">Zero pressure. Just vibes.</span>
+        <button type="button" class="copy-btn" id="battleShuffleBtn">New matchup</button>
+      </div>
+    </section>
+
+    <section class="studio-card" aria-label="Word cloud">
+      <div class="studio-header">
+        <span>☁️ Word Cloud</span>
+        <span id="wordCloudCount">0 words</span>
+      </div>
+      <div class="word-cloud" id="wordCloud">
+        <span class="studio-status">Words appear after posts load.</span>
+      </div>
+      <span class="fun-sub">Tap any word to filter Recent Posts.</span>
+    </section>
+
+    <section class="studio-card" aria-label="Activity and achievements">
+      <div class="studio-header">
+        <span>🏆 Achievements</span>
+        <span id="achievementCount">0 / 9</span>
+      </div>
+      <div class="heat-grid" id="activityHeatmap" aria-label="Posting activity in the last 2 hours"></div>
+      <div class="heat-legend"><span>2h ago</span><span>posting pulse</span><span>now</span></div>
+      <div class="badge-grid" id="badgeGrid"></div>
+    </section>
+
+    <section class="studio-card" aria-label="Daily oracle">
+      <div class="studio-header">
+        <span>🔮 Daily Oracle</span>
+        <span id="oracleTries">0 pulls</span>
+      </div>
+      <p class="fun-sub">A questionable piece of wisdom, freshly pulled from the void.</p>
+      <div class="preview-box hidden" id="oracleBox">
+        <div class="preview-text" id="oracleText"></div>
+        <div class="preview-meta">
+          <span id="oracleMeta">the void</span>
+          <button type="button" class="copy-btn" id="oracleCopyBtn">Copy</button>
+        </div>
+      </div>
+      <div class="studio-actions">
+        <span class="studio-status" id="oracleStatus">Tap to consult.</span>
+        <button type="button" class="post-now-btn" id="oracleBtn">Consult 🔮</button>
+      </div>
+    </section>
+
     <section class="studio-card" aria-label="Idea scratchpad">
       <div class="studio-header">
         <span>Idea Scratchpad</span>
@@ -1555,7 +1964,7 @@
       <div id="guideContent" style="display: flex; flex-direction: column; gap: 10px;">
         <div class="guide-group">
           <div class="guide-group-title">Header</div>
-          <div class="guide-row"><span class="guide-key">Swatches</span><span>Switch page color theme: Midnight (dark), Ocean (blue), or Paper (light). Saved automatically.</span></div>
+          <div class="guide-row"><span class="guide-key">Swatches</span><span>Switch page color theme: Midnight (dark), Ocean (blue), Paper (light), Sunset (warm), or Forest (green). Saved automatically.</span></div>
           <div class="guide-row"><span class="guide-key">Guide</span><span>Open this manual anytime to see what every button does.</span></div>
           <div class="guide-row"><span class="guide-key">Lock</span><span>Sign out of this browser and return to the 6-digit PIN login screen.</span></div>
         </div>
@@ -1611,9 +2020,23 @@
         </div>
 
         <div class="guide-group">
+          <div class="guide-group-title">Fun &amp; Extras</div>
+          <div class="guide-row"><span class="guide-key">Themes</span><span>Five colour themes: Midnight, Ocean, Paper, Sunset, Forest. Press T to cycle them.</span></div>
+          <div class="guide-row"><span class="guide-key">Mood bar</span><span>Top pills show a time-based greeting, your on-time posting streak, and the latest quote's vibe.</span></div>
+          <div class="guide-row"><span class="guide-key">Quote Battle</span><span>Pick the stronger line from two random quotes. Votes and wins are saved locally.</span></div>
+          <div class="guide-row"><span class="guide-key">Word Cloud</span><span>Most-used words in recent quotes. Tap a word to filter Recent Posts by it.</span></div>
+          <div class="guide-row"><span class="guide-key">Activity &amp; Achievements</span><span>2-hour posting pulse plus unlockable badges saved in this browser.</span></div>
+          <div class="guide-row"><span class="guide-key">Daily Oracle</span><span>Pull a random darkly funny piece of wisdom from the void.</span></div>
+        </div>
+
+        <div class="guide-group">
           <div class="guide-group-title">Keyboard Shortcuts</div>
           <div class="guide-row"><span class="guide-key">Ctrl + Enter</span><span>Save &amp; Apply Prompt Studio settings.</span></div>
           <div class="guide-row"><span class="guide-key">R</span><span>Refresh latest posts and timer immediately.</span></div>
+          <div class="guide-row"><span class="guide-key">T</span><span>Cycle to the next colour theme.</span></div>
+          <div class="guide-row"><span class="guide-key">C</span><span>Copy the latest quote.</span></div>
+          <div class="guide-row"><span class="guide-key">F</span><span>Star / unstar the latest quote.</span></div>
+          <div class="guide-row"><span class="guide-key">B</span><span>Deal a new Quote Battle matchup.</span></div>
           <div class="guide-row"><span class="guide-key">Esc</span><span>Close this Guide modal or exit Focus mode.</span></div>
         </div>
       </div>
@@ -2611,7 +3034,7 @@
     let showSavedOnly = false;
 
     function applyUiTheme(name) {
-      const theme = ["midnight", "ocean", "paper"].includes(name) ? name : "midnight";
+      const theme = ["midnight", "ocean", "paper", "sunset", "forest"].includes(name) ? name : "midnight";
       document.body.dataset.uiTheme = theme;
       swatchButtons.forEach((b) => b.classList.toggle("active", b.dataset.uiTheme === theme));
       localStorage.setItem(UI_THEME_KEY, theme);
@@ -2889,10 +3312,18 @@
       canvas.height = 1080;
       const ctx = canvas.getContext("2d");
       const ui = document.body.dataset.uiTheme || "midnight";
-      const bg = ui === "paper" ? "#f5f2eb" : ui === "ocean" ? "#060b14" : "#08090c";
-      const fg = ui === "paper" ? "#18181b" : "#f3f4f6";
-      const sub = ui === "paper" ? "#52525b" : "#8b909a";
-      const border = ui === "paper" ? "rgba(24,24,27,0.14)" : "rgba(255,255,255,0.12)";
+      const palettes = {
+        paper: { bg: "#f5f2eb", fg: "#18181b", sub: "#52525b", border: "rgba(24,24,27,0.14)" },
+        ocean: { bg: "#060b14", fg: "#eef6ff", sub: "#8ea6c4", border: "rgba(148,197,255,0.16)" },
+        sunset: { bg: "#120a0f", fg: "#fff1e6", sub: "#c79b8b", border: "rgba(255,176,122,0.18)" },
+        forest: { bg: "#07110c", fg: "#ecfdf3", sub: "#86a894", border: "rgba(134,239,172,0.16)" },
+        midnight: { bg: "#08090c", fg: "#f3f4f6", sub: "#8b909a", border: "rgba(255,255,255,0.12)" },
+      };
+      const pal = palettes[ui] || palettes.midnight;
+      const bg = pal.bg;
+      const fg = pal.fg;
+      const sub = pal.sub;
+      const border = pal.border;
 
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, 1080, 1080);
@@ -3233,6 +3664,669 @@
         closeGuide();
       }
     });
+
+    // ================= Fun UI layer: confetti, toasts, battle, word cloud,
+    // achievements, oracle, greeting/vibe/streak, extra themes & shortcuts.
+    // Everything here is additive and wraps existing functions so the timer,
+    // watchdog, health badge, Force Post and Prompt Studio keep working as-is.
+    const PREFERS_REDUCED_MOTION =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // --- Toasts ---
+    function showToast(message) {
+      let stack = document.getElementById("toastStack");
+      if (!stack) {
+        stack = document.createElement("div");
+        stack.id = "toastStack";
+        stack.className = "toast-stack";
+        document.body.appendChild(stack);
+      }
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.textContent = message;
+      stack.appendChild(toast);
+      setTimeout(() => toast.classList.add("out"), 2600);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // --- Confetti burst when a new post lands ---
+    let confettiCanvas = null;
+    function burstConfetti(count = 100) {
+      if (PREFERS_REDUCED_MOTION) return;
+      if (!confettiCanvas) {
+        confettiCanvas = document.createElement("canvas");
+        confettiCanvas.className = "confetti-canvas";
+        document.body.appendChild(confettiCanvas);
+      }
+      const canvas = confettiCanvas;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const colors = ["#6ee7b7", "#93c5fd", "#fca5a5", "#facc15", "#c4b5fd", "#fb7185", "#86efac"];
+      const parts = [];
+      for (let i = 0; i < count; i++) {
+        parts.push({
+          x: w / 2 + (Math.random() - 0.5) * 180,
+          y: h * 0.28 + (Math.random() - 0.5) * 40,
+          vx: (Math.random() - 0.5) * 9,
+          vy: -(Math.random() * 9 + 4),
+          size: 4 + Math.random() * 6,
+          rot: Math.random() * Math.PI,
+          vr: (Math.random() - 0.5) * 0.35,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life: 1,
+          shape: Math.random() < 0.5 ? "rect" : "circle",
+        });
+      }
+      let raf = 0;
+      let last = performance.now();
+      function frame(now) {
+        const dt = Math.min(32, now - last) / 16.67;
+        last = now;
+        ctx.clearRect(0, 0, w, h);
+        let alive = false;
+        parts.forEach((p) => {
+          p.vy += 0.28 * dt;
+          p.vx *= 0.995;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += p.vr * dt;
+          p.life -= 0.012 * dt;
+          if (p.life > 0 && p.y < h + 30) alive = true;
+          if (p.life <= 0) return;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          if (p.shape === "rect") {
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        });
+        if (alive) raf = requestAnimationFrame(frame);
+        else {
+          ctx.clearRect(0, 0, w, h);
+          cancelAnimationFrame(raf);
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+
+    // --- Fun bar: greeting, streak, vibe ---
+    const greetingChipEl = document.getElementById("greetingChip");
+    const streakChipEl = document.getElementById("streakChip");
+    const vibeChipEl = document.getElementById("vibeChip");
+
+    let lastGreetingHour = -1;
+    function updateGreeting() {
+      if (!greetingChipEl) return;
+      const h = new Date().getHours();
+      let text = "🌙 Night owl mode";
+      if (h >= 5 && h < 12) text = "☕ Good morning";
+      else if (h >= 12 && h < 17) text = "🌤️ Good afternoon";
+      else if (h >= 17 && h < 22) text = "🌆 Good evening";
+      greetingChipEl.textContent = text;
+      lastGreetingHour = h;
+    }
+
+    function maybeUpdateGreeting() {
+      const h = new Date().getHours();
+      if (h !== lastGreetingHour) updateGreeting();
+    }
+
+    function computePostingStreak() {
+      const stamps = recentPostsCache
+        .filter((p) => p && p.timestamp)
+        .map((p) => Date.parse(p.timestamp))
+        .filter((t) => !Number.isNaN(t))
+        .sort((a, b) => a - b);
+      if (!stamps.length) return 0;
+      const newest = stamps[stamps.length - 1];
+      if (Date.now() - newest > 20 * 60 * 1000) return 0;
+      let streak = 1;
+      for (let i = stamps.length - 1; i > 0; i--) {
+        const gap = stamps[i] - stamps[i - 1];
+        if (gap > 0 && gap <= 16 * 60 * 1000) streak++;
+        else break;
+      }
+      return streak;
+    }
+
+    function updateStreakChip() {
+      if (!streakChipEl) return;
+      const streak = computePostingStreak();
+      streakChipEl.textContent = streak > 0 ? `🔥 Streak ${streak}` : "🔥 Streak —";
+      streakChipEl.title = streak > 0
+        ? `${streak} on-time post${streak > 1 ? "s" : ""} in a row`
+        : "No on-time streak right now";
+    }
+
+    function computeVibe(quote, theme) {
+      const t = String(theme || "").toLowerCase();
+      const q = String(quote || "");
+      if (t.includes("heartbreak") || t.includes("love")) return "💔 tender ache";
+      if (t.includes("sad")) return "🌧️ 3am feelings";
+      if (t.includes("money") || t.includes("survival")) return "💸 survival mode";
+      if (t.includes("overthink")) return "🌀 overthinking spiral";
+      if (t.includes("bot")) return "🤖 bot feelings";
+      if (t.includes("hope")) return "🌱 tired hope";
+      if (q.includes("!")) return "⚡ chaotic energy";
+      if (q.includes("?")) return "🤔 questioning everything";
+      return "😐 deadpan calm";
+    }
+
+    function updateVibeChip() {
+      if (!vibeChipEl) return;
+      if (!latestRawQuote) {
+        vibeChipEl.textContent = "✨ Vibe —";
+        return;
+      }
+      const genre = latestGenreEl ? latestGenreEl.textContent : "";
+      vibeChipEl.textContent = `✨ ${computeVibe(latestRawQuote, genre)}`;
+    }
+
+    // --- Theme tracking (for the Theme Explorer badge) + cycling shortcut ---
+    function themesTried() {
+      try {
+        const raw = JSON.parse(localStorage.getItem("hw_themes_tried") || "[]");
+        return Array.isArray(raw) ? raw : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    const UI_THEMES_ORDER = ["midnight", "ocean", "paper", "sunset", "forest"];
+    const _baseApplyUiTheme = applyUiTheme;
+    applyUiTheme = function (name) {
+      _baseApplyUiTheme(name);
+      try {
+        const tried = new Set(themesTried());
+        tried.add(document.body.dataset.uiTheme || "midnight");
+        localStorage.setItem("hw_themes_tried", JSON.stringify(Array.from(tried)));
+      } catch (_) {}
+      evaluateAchievements(false);
+    };
+
+    function cycleUiTheme() {
+      const current = document.body.dataset.uiTheme || "midnight";
+      const next = UI_THEMES_ORDER[(UI_THEMES_ORDER.indexOf(current) + 1) % UI_THEMES_ORDER.length];
+      applyUiTheme(next);
+      showToast(`🎨 Theme: ${next}`);
+    }
+
+    // --- Quote Battle ---
+    const BATTLE_KEY = "hollow_wisdom_battle_v1";
+    const battleAEl = document.getElementById("battleA");
+    const battleBEl = document.getElementById("battleB");
+    const battleShuffleBtn = document.getElementById("battleShuffleBtn");
+    const battleRecordEl = document.getElementById("battleRecord");
+    const battleStatusEl = document.getElementById("battleStatus");
+    const battleQuotes = { a: null, b: null };
+    let battleResolved = false;
+
+    function loadBattle() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(BATTLE_KEY) || "{}");
+        const wins = raw && typeof raw.wins === "object" && raw.wins ? raw.wins : {};
+        return { votes: Number(raw && raw.votes) || 0, wins };
+      } catch (_) {
+        return { votes: 0, wins: {} };
+      }
+    }
+
+    function saveBattle(state) {
+      try {
+        localStorage.setItem(BATTLE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function battleVoteCount() {
+      return loadBattle().votes;
+    }
+
+    function renderBattleMeta() {
+      if (!battleRecordEl) return;
+      const state = loadBattle();
+      const top = Object.entries(state.wins).sort((a, b) => b[1] - a[1])[0];
+      battleRecordEl.textContent = `${state.votes} vote${state.votes === 1 ? "" : "s"}`;
+      battleRecordEl.title = top
+        ? `Hall of fame leader: “${String(top[0]).slice(0, 60)}” (${top[1]} win${top[1] === 1 ? "" : "s"})`
+        : "Vote to start the hall of fame";
+    }
+
+    function startNewBattle(announce = false) {
+      if (!battleAEl || !battleBEl) return;
+      const seen = new Set();
+      const pool = [...recentPostsCache, ...loadSavedFavorites()]
+        .filter((p) => p && p.quote && !seen.has(p.quote) && seen.add(p.quote));
+      if (pool.length < 2) {
+        battleAEl.textContent = pool.length === 1 ? "Need one more quote to battle." : "Tap “New matchup” to start.";
+        battleBEl.textContent = "—";
+        return;
+      }
+      let a = pool[Math.floor(Math.random() * pool.length)];
+      let b = pool[Math.floor(Math.random() * pool.length)];
+      let guard = 0;
+      while (b.quote === a.quote && guard++ < 20) {
+        b = pool[Math.floor(Math.random() * pool.length)];
+      }
+      battleQuotes.a = String(a.quote);
+      battleQuotes.b = String(b.quote);
+      battleResolved = false;
+      battleAEl.textContent = `“${battleQuotes.a}”`;
+      battleBEl.textContent = `“${battleQuotes.b}”`;
+      battleAEl.disabled = false;
+      battleBEl.disabled = false;
+      battleAEl.classList.remove("winner");
+      battleBEl.classList.remove("winner");
+      if (battleStatusEl) {
+        battleStatusEl.textContent = announce ? "Fresh matchup — tap the winner." : "Tap a quote to crown it.";
+        battleStatusEl.className = "studio-status";
+      }
+    }
+
+    function voteBattle(side) {
+      if (battleResolved || !battleQuotes.a || !battleQuotes.b) return;
+      battleResolved = true;
+      const winner = side === "a" ? battleQuotes.a : battleQuotes.b;
+      const state = loadBattle();
+      state.votes += 1;
+      state.wins[winner] = (state.wins[winner] || 0) + 1;
+      saveBattle(state);
+      const winEl = side === "a" ? battleAEl : battleBEl;
+      if (winEl) winEl.classList.add("winner");
+      if (battleAEl) battleAEl.disabled = true;
+      if (battleBEl) battleBEl.disabled = true;
+      renderBattleMeta();
+      if (battleStatusEl) {
+        battleStatusEl.textContent = `👑 Crowned: “${winner.slice(0, 54)}${winner.length > 54 ? "…" : ""}”`;
+        battleStatusEl.className = "studio-status ok";
+      }
+      showToast("👑 Winner crowned!");
+      evaluateAchievements(false);
+      setTimeout(() => {
+        if (battleResolved) startNewBattle(false);
+      }, 1200);
+    }
+
+    if (battleAEl) battleAEl.addEventListener("click", () => voteBattle("a"));
+    if (battleBEl) battleBEl.addEventListener("click", () => voteBattle("b"));
+    if (battleShuffleBtn) battleShuffleBtn.addEventListener("click", () => startNewBattle(true));
+
+    // --- Word Cloud ---
+    const STOP_WORDS = new Set([
+      "the", "and", "but", "for", "with", "are", "was", "were", "been", "being", "its",
+      "you", "your", "youre", "im", "ive", "dont", "cant", "thats", "this", "that",
+      "these", "those", "from", "as", "so", "if", "then", "than", "just", "about",
+      "into", "out", "up", "down", "over", "under", "again", "more", "most", "some",
+      "any", "all", "not", "can", "could", "will", "would", "should", "does", "did",
+      "have", "has", "had", "what", "when", "where", "why", "how", "who", "which",
+      "too", "very", "really", "still", "also", "like", "get", "got", "one", "two",
+      "now", "day", "days", "life", "things", "thing", "them", "they", "their", "his",
+      "her", "she", "him", "our", "ours", "myself", "yourself", "onto", "upon", "every",
+    ]);
+    const wordCloudEl = document.getElementById("wordCloud");
+    const wordCloudCountEl = document.getElementById("wordCloudCount");
+    let lastWordCloudSig = "";
+
+    function renderWordCloud() {
+      if (!wordCloudEl) return;
+      const sig = recentPostsCache.map((p) => (p && p.quote ? String(p.quote) : "")).join("|");
+      if (sig === lastWordCloudSig) return;
+      lastWordCloudSig = sig;
+
+      const counts = {};
+      recentPostsCache.forEach((p) => {
+        if (!p || !p.quote) return;
+        const words = String(p.quote).toLowerCase().match(/[a-z']+/g) || [];
+        words.forEach((raw) => {
+          const w = raw.replace(/^'+|'+$/g, "");
+          if (w.length < 3 || STOP_WORDS.has(w)) return;
+          counts[w] = (counts[w] || 0) + 1;
+        });
+      });
+
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 16);
+      wordCloudEl.innerHTML = "";
+      if (!entries.length) {
+        const span = document.createElement("span");
+        span.className = "studio-status";
+        span.textContent = "Words appear after posts load.";
+        wordCloudEl.appendChild(span);
+        if (wordCloudCountEl) wordCloudCountEl.textContent = "0 words";
+        return;
+      }
+      const max = entries[0][1];
+      entries.forEach(([word, count]) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = word;
+        const scale = count / max;
+        btn.style.fontSize = `${12 + Math.round(scale * 14)}px`;
+        btn.style.opacity = String(0.65 + scale * 0.35);
+        btn.title = `${count} occurrence${count > 1 ? "s" : ""} — click to filter`;
+        btn.addEventListener("click", () => {
+          historySearchEl.value = historySearchEl.value.trim().toLowerCase() === word ? "" : word;
+          renderHistory();
+          showToast(historySearchEl.value ? `Filtering posts for “${word}”` : "Filter cleared");
+        });
+        wordCloudEl.appendChild(btn);
+      });
+      if (wordCloudCountEl) {
+        wordCloudCountEl.textContent = `${entries.length} word${entries.length === 1 ? "" : "s"}`;
+      }
+    }
+
+    // --- Activity heatmap (last 2 hours in 10-minute slots) ---
+    const activityHeatmapEl = document.getElementById("activityHeatmap");
+    function renderActivityHeatmap() {
+      if (!activityHeatmapEl) return;
+      activityHeatmapEl.innerHTML = "";
+      const now = Date.now();
+      const slotMs = 10 * 60 * 1000;
+      const slots = 12;
+      const start = Math.floor(now / slotMs) * slotMs - (slots - 1) * slotMs;
+      const counts = new Array(slots).fill(0);
+      recentPostsCache.forEach((p) => {
+        if (!p || !p.timestamp) return;
+        const ts = Date.parse(p.timestamp);
+        if (Number.isNaN(ts)) return;
+        const idx = Math.floor((ts - start) / slotMs);
+        if (idx >= 0 && idx < slots) counts[idx] += 1;
+      });
+      counts.forEach((c, i) => {
+        const tile = document.createElement("div");
+        tile.className = "heat-tile" + (c > 0 ? " on" : "") + (i === slots - 1 ? " now" : "");
+        const t = new Date(start + i * slotMs);
+        tile.title = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")} · ${c ? c + " post" + (c > 1 ? "s" : "") : "no post"}`;
+        activityHeatmapEl.appendChild(tile);
+      });
+    }
+
+    // --- Achievements ---
+    const ACH_KEY = "hollow_wisdom_achievements_v1";
+    const badgeGridEl = document.getElementById("badgeGrid");
+    const achievementCountEl = document.getElementById("achievementCount");
+
+    function loadAchievements() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ACH_KEY) || "{}");
+        return raw && typeof raw === "object" ? raw : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function saveAchievements(map) {
+      try {
+        localStorage.setItem(ACH_KEY, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    function oracleTryCount() {
+      return Number(localStorage.getItem("hw_oracle_tries") || 0) || 0;
+    }
+
+    const ACHIEVEMENTS = [
+      { id: "first", icon: "👀", title: "First Sighting", desc: "See a live post on the dashboard", test: () => recentPostsCache.length > 0 },
+      { id: "streak3", icon: "🎯", title: "On a Roll", desc: "3 on-time posts in a row", test: () => computePostingStreak() >= 3 },
+      { id: "streak6", icon: "🔥", title: "Hot Streak", desc: "6 on-time posts in a row", test: () => computePostingStreak() >= 6 },
+      { id: "curator", icon: "⭐", title: "Curator", desc: "Save 5 favourite quotes", test: () => loadSavedFavorites().length >= 5 },
+      { id: "judge", icon: "⚔️", title: "Quote Judge", desc: "Vote in 5 quote battles", test: () => battleVoteCount() >= 5 },
+      { id: "oracle", icon: "🔮", title: "Oracle Seeker", desc: "Pull 3 oracle fortunes", test: () => oracleTryCount() >= 3 },
+      { id: "explorer", icon: "🎨", title: "Theme Explorer", desc: "Try all 5 colour themes", test: () => themesTried().length >= 5 },
+      { id: "night", icon: "🌙", title: "Night Owl", desc: "Open the dashboard after midnight", test: () => { const h = new Date().getHours(); return h >= 0 && h < 5; } },
+      { id: "png", icon: "📸", title: "Card Maker", desc: "Download a shareable PNG card", test: () => localStorage.getItem("hw_card_made") === "1" },
+    ];
+
+    let achievementsEvaluating = false;
+    function evaluateAchievements(forceRender = false) {
+      if (achievementsEvaluating) return;
+      achievementsEvaluating = true;
+      let changed = false;
+      try {
+        const unlocked = loadAchievements();
+        ACHIEVEMENTS.forEach((ach) => {
+          if (unlocked[ach.id]) return;
+          let ok = false;
+          try {
+            ok = Boolean(ach.test());
+          } catch (_) {
+            ok = false;
+          }
+          if (ok) {
+            unlocked[ach.id] = new Date().toISOString();
+            changed = true;
+            showToast(`${ach.icon} Achievement unlocked: ${ach.title}`);
+          }
+        });
+        if (changed) saveAchievements(unlocked);
+      } finally {
+        achievementsEvaluating = false;
+      }
+      if (changed || forceRender) renderAchievements();
+    }
+
+    function renderAchievements() {
+      const unlocked = loadAchievements();
+      if (badgeGridEl) {
+        badgeGridEl.innerHTML = "";
+        ACHIEVEMENTS.forEach((ach) => {
+          const isOn = Boolean(unlocked[ach.id]);
+          const el = document.createElement("div");
+          el.className = "badge" + (isOn ? " unlocked" : "");
+          el.title = isOn ? `Unlocked ${String(unlocked[ach.id]).slice(0, 10)}` : "Locked";
+          const icon = document.createElement("span");
+          icon.className = "badge-icon";
+          icon.textContent = ach.icon;
+          const copy = document.createElement("span");
+          copy.className = "badge-copy";
+          const title = document.createElement("span");
+          title.className = "badge-title";
+          title.textContent = ach.title;
+          const desc = document.createElement("span");
+          desc.className = "badge-desc";
+          desc.textContent = ach.desc;
+          copy.appendChild(title);
+          copy.appendChild(desc);
+          el.appendChild(icon);
+          el.appendChild(copy);
+          badgeGridEl.appendChild(el);
+        });
+      }
+      if (achievementCountEl) {
+        const n = ACHIEVEMENTS.filter((a) => unlocked[a.id]).length;
+        achievementCountEl.textContent = `${n} / ${ACHIEVEMENTS.length}`;
+      }
+    }
+
+    // --- Daily Oracle ---
+    const ORACLE_LINES = [
+      "Your bank account isn't empty. It's just practicing minimalism without telling you.",
+      "The universe has a plan for you. Unfortunately it's written in a language that expired yesterday.",
+      "Today's reminder: you are one email away from a completely different mood.",
+      "A bill you ignore today will remember your name tomorrow.",
+      "Your to-do list is not a contract. It's more of a ransom note you wrote to yourself.",
+      "Sleep is just a free trial of not existing. Terms and conditions apply.",
+      "You don't need more time. You need fewer tabs — physical and emotional.",
+      "The fridge knows what you're doing. It has a light and a judgment problem.",
+      "Every 'quick call' is just a meeting that lied about its length.",
+      "You are not behind. The timeline is just aggressively overachieving.",
+      "Mondays are proof that time has a sense of humor, and it's not kind.",
+      "Nothing humbles a person faster than a group chat with old friends.",
+      "Your future self is watching. It's mostly just tired, but it's rooting for you.",
+      "An adult is just a child who learned to say 'let's circle back' with a straight face.",
+      "The laundry basket is a renewable resource. Unfortunately.",
+      "If it's not in the calendar, it's already a rumor.",
+      "You don't have a problem. You have a subscription you forgot to cancel.",
+      "Caffeine is just rent-a-personality for the morning.",
+      "Patience is just what you call waiting when you've run out of options.",
+      "The mirror says you look fine. The mirror is being polite.",
+      "Every receipt is a tiny memoir of a decision you probably could have skipped.",
+      "You cannot pour from an empty cup, but you can absolutely scroll on an empty tank.",
+      "Life isn't a sprint or a marathon. It's a group walk where everyone has snacks.",
+      "Tomorrow is a new day. Today is a reminder that you still have to pack.",
+    ];
+    const oracleBtn = document.getElementById("oracleBtn");
+    const oracleBoxEl = document.getElementById("oracleBox");
+    const oracleTextEl = document.getElementById("oracleText");
+    const oracleMetaEl = document.getElementById("oracleMeta");
+    const oracleStatusEl = document.getElementById("oracleStatus");
+    const oracleTriesEl = document.getElementById("oracleTries");
+    const oracleCopyBtn = document.getElementById("oracleCopyBtn");
+    let lastOracleLine = "";
+
+    function renderOracleTries() {
+      if (!oracleTriesEl) return;
+      const tries = oracleTryCount();
+      oracleTriesEl.textContent = `${tries} pull${tries === 1 ? "" : "s"}`;
+    }
+
+    function pullOracle() {
+      if (!oracleBoxEl || !oracleTextEl) return;
+      lastOracleLine = ORACLE_LINES[Math.floor(Math.random() * ORACLE_LINES.length)];
+      oracleTextEl.textContent = `“${lastOracleLine}”`;
+      oracleBoxEl.classList.remove("hidden");
+      const tries = oracleTryCount() + 1;
+      try {
+        localStorage.setItem("hw_oracle_tries", String(tries));
+      } catch (_) {}
+      renderOracleTries();
+      if (oracleMetaEl) oracleMetaEl.textContent = "the void";
+      if (oracleStatusEl) {
+        oracleStatusEl.textContent = "The void has spoken.";
+        oracleStatusEl.className = "studio-status ok";
+      }
+      evaluateAchievements(false);
+    }
+
+    if (oracleBtn) oracleBtn.addEventListener("click", pullOracle);
+    if (oracleCopyBtn) {
+      oracleCopyBtn.addEventListener("click", () => {
+        if (lastOracleLine) copyTextWithFeedback(lastOracleLine, oracleCopyBtn);
+      });
+    }
+
+    // --- Wrap existing helpers to track achievements + add fun refresh ---
+    const _baseDownloadQuoteCardPng = downloadQuoteCardPng;
+    downloadQuoteCardPng = function (quoteText, genreText, btn) {
+      _baseDownloadQuoteCardPng(quoteText, genreText, btn);
+      try {
+        localStorage.setItem("hw_card_made", "1");
+      } catch (_) {}
+      evaluateAchievements(false);
+    };
+
+    const _baseToggleFavorite = toggleFavorite;
+    toggleFavorite = function (...args) {
+      const result = _baseToggleFavorite(...args);
+      evaluateAchievements(false);
+      return result;
+    };
+
+    function refreshFunPanels() {
+      renderWordCloud();
+      renderActivityHeatmap();
+      updateStreakChip();
+      updateVibeChip();
+      renderBattleMeta();
+      if (!battleQuotes.a || !battleQuotes.b) startNewBattle(false);
+      evaluateAchievements(false);
+    }
+
+    const _baseRenderHistoryForFun = renderHistory;
+    renderHistory = function () {
+      _baseRenderHistoryForFun();
+      refreshFunPanels();
+    };
+
+    // Confetti + reveal animation when a brand-new quote arrives.
+    let funInitialQuoteSeen = false;
+    const _baseApplyLatestForFun = applyLatestAndCount;
+    applyLatestAndCount = function (total, latest, recent = null) {
+      const prevQuote = latestRawQuote;
+      _baseApplyLatestForFun(total, latest, recent);
+      const newQuote = latest && latest.quote ? String(latest.quote) : "";
+      if (newQuote && newQuote !== prevQuote) {
+        if (funInitialQuoteSeen && !PREFERS_REDUCED_MOTION) {
+          burstConfetti(110);
+          showToast("🎉 New quote just dropped!");
+          if (latestQuoteEl) {
+            latestQuoteEl.classList.remove("quote-pop");
+            void latestQuoteEl.offsetWidth;
+            latestQuoteEl.classList.add("quote-pop");
+          }
+        }
+        funInitialQuoteSeen = true;
+      }
+      updateVibeChip();
+      updateStreakChip();
+      evaluateAchievements(false);
+      refreshFunPanels();
+    };
+
+    // Ring glow in the final 60s before the next post + greetings over time.
+    const ringWrapEl = document.querySelector(".ring-wrap");
+    const _baseTickForFun = tick;
+    tick = function () {
+      _baseTickForFun();
+      if (ringWrapEl) {
+        let hot = false;
+        if (lastPostTimestamp) {
+          const remaining = lastPostTimestamp + INTERVAL_MS - Date.now();
+          hot = remaining > 0 && remaining <= 60000;
+        }
+        ringWrapEl.classList.toggle("ring-hot", hot);
+      }
+      maybeUpdateGreeting();
+    };
+
+    // Extra keyboard shortcuts: T theme cycle, C copy latest, F star latest, B battle.
+    document.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || "";
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
+      if ((e.target && e.target.isContentEditable) || appShellEl.classList.contains("hidden")) return;
+      if (!guideBackdrop.classList.contains("hidden")) return;
+      const key = e.key.toLowerCase();
+      if (key === "t") cycleUiTheme();
+      else if (key === "c") {
+        if (latestRawQuote) copyTextWithFeedback(latestRawQuote, copyLatestBtn);
+      } else if (key === "f") {
+        if (latestRawQuote) {
+          toggleFavorite(latestRawQuote, latestGenreEl.textContent || "quote");
+          renderHistory();
+          showToast(isFavorited(latestRawQuote) ? "⭐ Saved to favourites" : "Removed from favourites");
+        }
+      } else if (key === "b") {
+        startNewBattle(true);
+      }
+    });
+
+    // Boot the fun layer.
+    updateGreeting();
+    try {
+      const tried = new Set(themesTried());
+      tried.add(document.body.dataset.uiTheme || "midnight");
+      localStorage.setItem("hw_themes_tried", JSON.stringify(Array.from(tried)));
+    } catch (_) {}
+    renderOracleTries();
+    renderAchievements();
+    evaluateAchievements(false);
+    updateStreakChip();
+    updateVibeChip();
+    refreshFunPanels();
 
     checkSession();
   </script>
