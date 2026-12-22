@@ -34,6 +34,10 @@ POST_INTERVAL_SECONDS = 600
 # storage reads fail).
 MIN_SLEEP_SECONDS = 60
 DEFAULT_MAX_SLEEP_SECONDS = POST_INTERVAL_SECONDS + 60
+# Dispatch this many seconds early to absorb run startup (checkout + pip
+# install, ~45-65s) so the post lands near the 600s mark. The due-gate in
+# post_due.py accepts from 540s, so 600 - 50 = 550 still clears it.
+CHAIN_LEAD_SECONDS = 50
 WORKFLOW_FILE = "post.yml"
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -114,10 +118,10 @@ def _compute_wait() -> float:
         print("chain: no post history -> dispatching after a short floor.")
         return float(MIN_SLEEP_SECONDS)
     elapsed = (datetime.now(timezone.utc) - last_dt).total_seconds()
-    wait = POST_INTERVAL_SECONDS - elapsed
+    wait = POST_INTERVAL_SECONDS - elapsed - CHAIN_LEAD_SECONDS
     print(
         f"chain: last post {int(elapsed)}s ago -> next slot in {int(wait)}s "
-        f"(target {POST_INTERVAL_SECONDS}s cadence)."
+        f"(target {POST_INTERVAL_SECONDS}s cadence, lead {CHAIN_LEAD_SECONDS}s)."
     )
     if wait > max_sleep:
         print(f"chain: clamping wait to {int(max_sleep)}s.")
