@@ -1557,6 +1557,7 @@
       z-index: 150;
     }
   </style>
+  <link rel="stylesheet" href="./lemo.css" />
 </head>
 <body>
   <div class="aurora" aria-hidden="true">
@@ -2043,6 +2044,7 @@
     </div>
   </div>
 
+  <script src="./lemo.js"></script>
   <script>
     const INTERVAL_MINUTES = 10;
     const INTERVAL_MS = INTERVAL_MINUTES * 60 * 1000;
@@ -4328,7 +4330,7 @@
     updateVibeChip();
     refreshFunPanels();
 
-    checkSession();
+    (window.lemoBoot || checkSession)();
   </script>
 </body>
 </html>
