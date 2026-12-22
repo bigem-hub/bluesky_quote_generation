@@ -23,7 +23,7 @@ Four trigger layers, all funneled through one dedupe gate:
 3. **Discord bot dispatcher** (`discord_bot.py`) — optional; fires 60s before each
    10-minute mark; dispatches blindly after 3 failed checks.
 4. **Website watchdog** (`docs/index.html`) — while the dashboard is open, auto-retriggers
-   `/api/trigger` once the bot is 10+ minutes overdue (5-minute cooldown), plus a
+   `/api/trigger` once the bot is 15+ minutes overdue (5-minute cooldown), plus a
    one-click **Force Post** button when the System badge shows `delayed`.
 
 Safety nets applied to **every** trigger (`schedule`, `workflow_dispatch`, bot,
@@ -31,7 +31,7 @@ chain, watchdog):
 
 - `scripts/post_due.py` — stdlib-only gate that skips redundant runs *before* `pip install`
   (cheap CI).
-- `main.should_skip_run()` — skips any run whose last Bluesky post is < 9 minutes old.
+- `main.should_skip_run()` — skips any run whose last Bluesky post is < 8 minutes old.
   Set `FORCE_POST=true` (or the workflow's **force** input / the dashboard's **Post Now**) to bypass.
   Even forced posts respect a 120s minimum cooldown so overlapping triggers can't double-post.
 - Workflow `concurrency: bluesky-quote-bot` serializes runs.

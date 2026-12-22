@@ -123,7 +123,7 @@ def should_skip_run(history: list[dict | str]) -> bool:
             )
             return True
         return False
-    if 0 <= elapsed < (POST_INTERVAL_SECONDS - 60):
+    if 0 <= elapsed < (POST_INTERVAL_SECONDS - 120):
         event = os.environ.get("GITHUB_EVENT_NAME", "").strip() or "manual"
         print(
             f"Skipping redundant {event} run: last Bluesky post was {int(elapsed)}s ago "

@@ -1679,7 +1679,9 @@
     // re-trigger the GitHub workflow automatically. Uses force=true so it
     // bypasses the dedupe gate (the gate is the safety net against double-posts).
     // Rate-limited via localStorage so multiple tabs can't spam triggers.
-    const WATCHDOG_OVERDUE_MS = 10 * 60 * 1000;  // trigger as soon as 10-min slot is missed
+    // 15 min overdue matches the "delayed" System badge, so the watchdog only
+    // fires when a slot was genuinely missed (normal cadence is ~10.2 min).
+    const WATCHDOG_OVERDUE_MS = 15 * 60 * 1000;
     const WATCHDOG_RETRY_MS = 5 * 60 * 1000;     // retry every 5 min while still delayed
     let watchdogBusy = false;
 

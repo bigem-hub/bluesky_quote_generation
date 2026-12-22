@@ -18,7 +18,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 POST_INTERVAL_SECONDS = 600
-DUE_AFTER_SECONDS = POST_INTERVAL_SECONDS - 60  # same 540s threshold as main.should_skip_run
+# CI startup (checkout + pip install + quote/image generation) takes ~115s
+# between dispatch and the actual Bluesky post, so the gate opens 2 minutes
+# early (at 480s) to let the chain schedule a post that lands right at 600s.
+DUE_AFTER_SECONDS = POST_INTERVAL_SECONDS - 120  # matches main.should_skip_run
 # Even FORCE_POST=true posts respect a minimum cooldown to prevent
 # rapid-fire duplicates from overlapping triggers.
 FORCE_MIN_INTERVAL_SECONDS = 120

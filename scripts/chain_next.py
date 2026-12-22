@@ -34,10 +34,11 @@ POST_INTERVAL_SECONDS = 600
 # storage reads fail).
 MIN_SLEEP_SECONDS = 60
 DEFAULT_MAX_SLEEP_SECONDS = POST_INTERVAL_SECONDS + 60
-# Dispatch this many seconds early to absorb run startup (checkout + pip
-# install, ~45-65s) so the post lands near the 600s mark. The due-gate in
-# post_due.py accepts from 540s, so 600 - 50 = 550 still clears it.
-CHAIN_LEAD_SECONDS = 50
+# Dispatch this many seconds early to absorb CI startup (checkout + pip
+# install + quote/image generation, ~115s) so the post lands near the 600s
+# mark. The due-gate in post_due.py opens at 480s, so dispatching at ~485s
+# still clears it.
+CHAIN_LEAD_SECONDS = 115
 WORKFLOW_FILE = "post.yml"
 BASE_DIR = Path(__file__).resolve().parent.parent
 
