@@ -11,20 +11,29 @@ A free bot that generates an original, darkly funny quote every **10 minutes** w
 
 ## How posting stays on schedule (and never double-posts)
 
-Three trigger layers, all funneled through one dedupe gate:
+Four trigger layers, all funneled through one dedupe gate:
 
-1. **GitHub cron** — two offset schedules (`*/10` and `4-59/10`) so a scheduler skip can't kill a slot.
-2. **Discord bot dispatcher** (`discord_bot.py`) — fires 60s before each 10-minute mark; if its
-   "last post" check fails 3x in a row it dispatches blindly instead of skipping forever.
-3. **Website watchdog** (`docs/index.html`) — while the dashboard is open, auto-retriggers
-   `/api/trigger` once the bot is 12+ minutes overdue (15-minute cooldown).
+1. **Self-dispatch chain** (`chain.yml` + `scripts/chain_next.py`) — the primary
+   driver. When a post run completes, the chain sleeps until `last_post + 600s`
+   and dispatches the next run with a PAT (`DISPATCH_TOKEN` secret). GitHub's
+   `schedule` cron is heavily throttled for this repo (~7 runs in 21h), so the
+   chain keeps the 10-minute cadence without relying on it.
+2. **GitHub cron** — two offset schedules (`*/10` and `4-59/10`) kept as a backup,
+   so a broken chain can't kill a slot.
+3. **Discord bot dispatcher** (`discord_bot.py`) — optional; fires 60s before each
+   10-minute mark; dispatches blindly after 3 failed checks.
+4. **Website watchdog** (`docs/index.html`) — while the dashboard is open, auto-retriggers
+   `/api/trigger` once the bot is 10+ minutes overdue (5-minute cooldown), plus a
+   one-click **Force Post** button when the System badge shows `delayed`.
 
-Safety nets applied to **every** trigger (`schedule`, `workflow_dispatch`, bot, watchdog):
+Safety nets applied to **every** trigger (`schedule`, `workflow_dispatch`, bot,
+chain, watchdog):
 
 - `scripts/post_due.py` — stdlib-only gate that skips redundant runs *before* `pip install`
   (cheap CI).
 - `main.should_skip_run()` — skips any run whose last Bluesky post is < 9 minutes old.
   Set `FORCE_POST=true` (or the workflow's **force** input / the dashboard's **Post Now**) to bypass.
+  Even forced posts respect a 120s minimum cooldown so overlapping triggers can't double-post.
 - Workflow `concurrency: bluesky-quote-bot` serializes runs.
 
 ---
@@ -33,8 +42,12 @@ Safety nets applied to **every** trigger (`schedule`, `workflow_dispatch`, bot, 
 
 ```text
 .
-├── .github/workflows/post.yml   # Two offset crons (every 10 min) + manual trigger
+├── .github/workflows/post.yml   # Two offset crons (backup) + manual trigger + force/dry_run inputs
+├── .github/workflows/chain.yml  # Self-dispatch chain: keeps the 10-minute cadence alive
+├── .github/workflows/bot-config.yml  # Admin: set Supabase bot_config (e.g. include_image)
 ├── scripts/post_due.py          # Stdlib-only "is a post due?" gate for CI
+├── scripts/chain_next.py        # Stdlib-only waiter/dispatcher for chain.yml
+├── scripts/set_config.py        # Stdlib-only Supabase bot_config upsert
 ├── posters/
 │   ├── __init__.py
 │   └── bluesky.py               # BlueskyPoster + 1MB image upload guard
@@ -139,9 +152,10 @@ git push -u origin main
    Tick **force** to bypass the 10-minute dedupe gate and post immediately.
 4. Watch the logs to confirm it generated a quote, posted to Bluesky, and committed `posted.json`.
 
-From then on, GitHub Actions runs it on the 10-minute cron. If GitHub's scheduler skips
-slots (it does, occasionally), the Discord bot dispatcher and the dashboard watchdog
-pick up the slack — the dedupe gate guarantees at most one post per 10 minutes.
+From then on the **Post Chain** workflow keeps the 10-minute cadence: each completed
+post run sleeps until the next slot and dispatches the following run itself. The two
+offset crons stay as a backup, and the dashboard watchdog picks up the slack if the
+chain ever breaks — the dedupe gate guarantees at most one post per 10 minutes.
 
 ---
 
