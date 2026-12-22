@@ -36,9 +36,9 @@ jobs:
       - name: Wait for next 10-minute slot, then dispatch post.yml
         env:
           # PAT is preferred: a dispatch made with GITHUB_TOKEN can be ignored
-          # by GitHub's "token-triggered events" rule. Falls back to the
-          # built-in token when the secret is absent.
-          GH_TOKEN: ${{ secrets.GITHUB_ACTION_TOKEN || secrets.GITHUB_TOKEN }}
+          # by GitHub's "token-triggered events" rule. GitHub forbids secret
+          # names starting with GITHUB_, hence DISPATCH_TOKEN.
+          GH_TOKEN: ${{ secrets.DISPATCH_TOKEN || secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
