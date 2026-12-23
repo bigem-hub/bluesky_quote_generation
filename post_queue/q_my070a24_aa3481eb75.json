@@ -1,0 +1,25 @@
+{
+  "id": "q_my070a24_aa3481eb75",
+  "kind": "image",
+  "text": "i check my phone for a name that stopped lighting up the dark. the silence is deafening in a room you used to fill.",
+  "alt": "i check my phone for a name that stopped lighting up the dark. the silence is deafening in a room you used to fill.",
+  "source": "designer",
+  "sourceLabel": "Designer Studio",
+  "scheduledAt": null,
+  "status": "pending",
+  "createdAt": "2026-12-23T13:52:59.456Z",
+  "updatedAt": "2026-12-23T13:52:59.456Z",
+  "publishedAt": null,
+  "uri": "",
+  "error": "",
+  "attempts": 0,
+  "dedupeKey": "078884554b2f87646e646ddf587793258de7479258c224c3047d60ed9795a1ee",
+  "media": {
+    "path": "queue_media/q_my070a24_aa3481eb75.jpg",
+    "mime": "image/jpeg",
+    "size": 38831,
+    "sha256": "5f8ec663a822a87cfaa8fe3f5976c10f127d9fb2a22fe8269a037d2293bbc986",
+    "width": 1080,
+    "height": 1080
+  }
+}
