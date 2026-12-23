@@ -1,7 +1,7 @@
 [build]
   publish = "docs"
   functions = "netlify/functions"
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- docs/index.html api/ netlify/"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- docs/index.html docs/lemo.js docs/lemo.css api/ netlify/"
 
 [[redirects]]
   from = "/api/*"

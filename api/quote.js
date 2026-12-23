@@ -160,80 +160,205 @@ function replyFromRaw(raw) {
 
 /* ---------------- Providers (server-side keys only) ---------------- */
 
+// Model IDs change/retire often (Gemini retires old models, Groq drops
+// deprecated ones, OpenRouter free routes come and go). Each provider tries
+// the configured env model first, then falls back through known-working
+// models so a dead/overloaded default never breaks the whole endpoint.
+const PROVIDER_MODELS = {
+  gemini: [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-flash-lite-latest",
+  ],
+  groq: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
+  openrouter: [
+    "openrouter/auto",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    "recursive/flint-v1.1:free",
+  ],
+};
+
+// Per-request timeout plus a per-provider deadline so a hung free route can
+// never stall the whole endpoint (Vercel/Netlify have function time limits).
+const PROVIDER_TIMEOUT_MS = 10000;
+const PROVIDER_DEADLINE_MS = 16000;
+
+function modelCandidates(envName, defaults) {
+  const configured = (process.env[envName] || "").trim();
+  const list = [];
+  if (configured) list.push(configured);
+  for (const model of defaults) {
+    if (!list.includes(model)) list.push(model);
+  }
+  return list;
+}
+
+function fetchWithTimeout(url, options, timeoutMs) {
+  const ms = Math.max(1000, Number(timeoutMs) || PROVIDER_TIMEOUT_MS);
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    return fetch(url, Object.assign({}, options, { signal: AbortSignal.timeout(ms) }));
+  }
+  return fetch(url, options);
+}
+
+function makeHttpError(provider, model, status, detail) {
+  const extra = detail ? ` (${detail})` : "";
+  const err = new Error(`${provider} HTTP ${status}${extra}`);
+  err.status = status;
+  err.model = model;
+  return err;
+}
+
+async function describeHttpError(res, provider, model) {
+  let detail = "";
+  try {
+    if (typeof res.text === "function") {
+      const raw = await res.text();
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          const msg = parsed && parsed.error && (parsed.error.message || parsed.error);
+          detail = typeof msg === "string" ? msg : "";
+        } catch (_) {
+          detail = raw;
+        }
+      }
+    }
+  } catch (_) {}
+  detail = String(detail || "").replace(/\s+/g, " ").trim().slice(0, 110);
+  return makeHttpError(provider, model, res.status, detail);
+}
+
+// Try each candidate model for one provider. Returns the first usable result,
+// otherwise throws a compact error listing what failed.
+async function tryProviderModels(provider, envName, attempt, extract) {
+  const candidates = modelCandidates(envName, PROVIDER_MODELS[provider] || []);
+  const failures = [];
+  const deadline = Date.now() + PROVIDER_DEADLINE_MS;
+  for (const model of candidates) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1200) {
+      failures.push(`${provider}: time budget reached`);
+      break;
+    }
+    const timeoutMs = Math.min(PROVIDER_TIMEOUT_MS, remaining);
+    try {
+      const res = await attempt(model, timeoutMs);
+      if (!res.ok) {
+        await describeHttpError(res, provider, model);
+        failures.push(`${model}: HTTP ${res.status}`);
+        // Auth/permission problems affect every model — stop early.
+        if (res.status === 401 || res.status === 403) break;
+        continue;
+      }
+      const data = await res.json();
+      const text = extract(data);
+      if (text && text.trim()) return { text, provider, model };
+      failures.push(`${model}: empty response`);
+    } catch (err) {
+      const msg = (err && err.message) || String(err);
+      failures.push(`${model}: ${msg}`);
+      // A single slow/hung model shouldn't sink the provider; try the next one.
+      const isTimeout = err && (err.name === "TimeoutError" || err.name === "AbortError");
+      // Plain network errors (DNS/offline) are unlikely to be model-specific.
+      if (!(err && err.status) && !isTimeout) break;
+    }
+  }
+  const summary = failures.join("; ").slice(0, 220);
+  throw new Error(`${provider} failed${summary ? ` (${summary})` : ""}`);
+}
+
 async function callGemini(systemPrompt, userPrompt, maxOutputTokens) {
   const key = (process.env.GEMINI_API_KEY || "").trim();
   if (!key) return null;
-  const model = (process.env.GEMINI_MODEL || "").trim() || "gemini-3.5-flash-lite";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: {
-        temperature: 0.95,
-        maxOutputTokens,
-        responseMimeType: "application/json",
-      },
-    }),
-  });
-  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-  return text.trim() ? { text, provider: "gemini" } : null;
+  return tryProviderModels(
+    "gemini",
+    "GEMINI_MODEL",
+    (model, timeoutMs) =>
+      fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.95,
+              maxOutputTokens,
+              responseMimeType: "application/json",
+            },
+          }),
+        },
+        timeoutMs
+      ),
+    (data) => data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || ""
+  );
 }
 
 async function callGroq(systemPrompt, userPrompt, maxOutputTokens) {
   const key = (process.env.GROQ_API_KEY || "").trim();
   if (!key) return null;
-  const model = (process.env.GROQ_MODEL || "").trim() || "llama-3.3-70b-versatile";
-  const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.95,
-      max_tokens: maxOutputTokens,
-    }),
-  });
-  if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
-  const data = await res.json();
-  const text = data?.choices?.[0]?.message?.content || "";
-  return text.trim() ? { text, provider: "groq" } : null;
+  return tryProviderModels(
+    "groq",
+    "GROQ_MODEL",
+    (model, timeoutMs) =>
+      fetchWithTimeout(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+            temperature: 0.95,
+            max_tokens: maxOutputTokens,
+          }),
+        },
+        timeoutMs
+      ),
+    (data) => data?.choices?.[0]?.message?.content || ""
+  );
 }
 
 async function callOpenRouter(systemPrompt, userPrompt, maxOutputTokens) {
   const key = (process.env.OPENROUTER_API_KEY || "").trim();
   if (!key) return null;
-  const model = (process.env.OPENROUTER_MODEL || "").trim() || "meta-llama/llama-3.3-70b-instruct:free";
-  const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.95,
-      max_tokens: maxOutputTokens,
-    }),
-  });
-  if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
-  const data = await res.json();
-  const text = data?.choices?.[0]?.message?.content || "";
-  return text.trim() ? { text, provider: "openrouter" } : null;
+  return tryProviderModels(
+    "openrouter",
+    "OPENROUTER_MODEL",
+    (model, timeoutMs) =>
+      fetchWithTimeout(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${key}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: userPrompt },
+            ],
+            temperature: 0.95,
+            // Free reasoning routes spend tokens on hidden reasoning before
+            // writing the JSON answer, so give OpenRouter extra headroom.
+            max_tokens: Math.max(Number(maxOutputTokens) || 0, 2000),
+          }),
+        },
+        timeoutMs
+      ),
+    (data) => data?.choices?.[0]?.message?.content || ""
+  );
 }
 
 async function generateWithFallback(systemPrompt, userPrompt, maxOutputTokens) {
@@ -402,6 +527,7 @@ module.exports = async (req, res) => {
         personality,
         moods,
         provider: result.provider,
+        model: result.model || "",
         quotes: quotes.map((q) => ({ text: q, provider: result.provider })),
       });
     }
@@ -424,6 +550,7 @@ module.exports = async (req, res) => {
         personality,
         moods,
         provider: result.provider,
+        model: result.model || "",
         reply: replyFromRaw(result.text) || "Here are a few directions:",
         quotes: quotes.map((q) => ({ text: q, provider: result.provider })),
       });
@@ -450,6 +577,7 @@ module.exports = async (req, res) => {
         operation,
         personality,
         provider: result.provider,
+        model: result.model || "",
         quotes: quotes.map((q) => ({ text: q, provider: result.provider })),
       });
     }

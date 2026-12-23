@@ -16,6 +16,7 @@ from generator import generate_quote
 from image_generator import generate_image
 from posters import BlueskyPoster, DiscordPoster
 from storage import append_post, load_config, load_posts
+import queue_store
 
 BASE_DIR = Path(__file__).resolve().parent
 POSTED_PATH = BASE_DIR / "posted.json"
@@ -133,12 +134,93 @@ def should_skip_run(history: list[dict | str]) -> bool:
     return False
 
 
+def _post_queued_item(item: dict, history: list[dict | str]) -> int:
+    """Post one due Bluesky Queue item through the existing BlueskyPoster.
+
+    Queue items preserve their exact text (no engagement suffix) and use the
+    stored visual + alt text for image posts. Status is written back to the
+    item file so the workflow commit persists Published / Failed.
+    """
+    item_id = str(item.get("id") or "")
+    kind = "image" if item.get("kind") == "image" else "text"
+    text = str(item.get("text") or "")
+    alt = str(item.get("alt") or "")
+    image_bytes = None
+
+    if kind == "image":
+        image_bytes = queue_store.load_item_media(item)
+        if not image_bytes:
+            queue_store.mark_failed(item, "Queued image file is missing. Re-add the visual.")
+            print(f"ERROR queued item {item_id}: image file is missing.")
+            return 1
+
+    if not text and not image_bytes:
+        queue_store.mark_failed(item, "Queue item has no text or image.")
+        print(f"ERROR queued item {item_id}: no text or image.")
+        return 1
+    if len(text) > BLUESKY_MAX_POST_LENGTH:
+        queue_store.mark_failed(
+            item, f"Text exceeds the {BLUESKY_MAX_POST_LENGTH}-character Bluesky limit."
+        )
+        print(f"ERROR queued item {item_id}: text too long ({len(text)} chars).")
+        return 1
+
+    poster = BlueskyPoster(max_retries=3)
+    if not poster.is_configured():
+        queue_store.mark_failed(item, "Bluesky credentials are not configured.")
+        print(f"ERROR queued item {item_id}: BSKY_HANDLE / BSKY_APP_PASSWORD missing.")
+        return 1
+
+    item = queue_store.claim_item(item)
+
+    print("\n--- Queued Post ---")
+    print(f"Queue id     : {item_id}")
+    print(f"Source       : {item.get('sourceLabel') or item.get('source') or 'queue'}")
+    print(f"Type         : {kind}")
+    print(f"Scheduled    : {item.get('scheduledAt') or 'next available slot'}")
+    print(f"Post length  : {len(text)} chars")
+    print(f"Caption/Text : {text}")
+    if kind == "image":
+        print(f"Image        : {len(image_bytes):,} bytes, alt={'yes' if alt else 'no'}")
+    print("-------------------\n")
+
+    try:
+        uri = poster.post(text, image=image_bytes, image_alt=alt or text)
+    except Exception as exc:
+        queue_store.mark_failed(item, str(exc))
+        print(f"ERROR posting queued item {item_id}: {exc}")
+        return 1
+
+    queue_store.mark_published(item, uri)
+    record = {
+        "quote": text or "(visual quote)",
+        "theme": "queue",
+        "last_theme": "queue",
+        "source": item.get("sourceLabel") or "Bluesky Queue",
+        "image_source": "queued visual" if kind == "image" else None,
+        "image_overlay": False,
+        "posted_to": ["bluesky"],
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "queue_id": item_id,
+    }
+    append_post(record, history)
+    print(f"Posted queued item {item_id} to Bluesky (URI: {uri or 'n/a'}).")
+    return 0
+
+
 def main() -> int:
     dry_run = is_dry_run()
     history = load_posted(POSTED_PATH)
 
     if not dry_run and should_skip_run(history):
         return 0
+
+    if not dry_run:
+        for stale in queue_store.recover_interrupted_posting():
+            print(f"Marked interrupted queue item {stale.get('id')} as failed (not retried automatically).")
+        queued_item = queue_store.next_due_item()
+        if queued_item is not None:
+            return _post_queued_item(queued_item, history)
 
     quote, theme, source = generate_quote(history, FALLBACK_PATH)
     cfg = load_config()

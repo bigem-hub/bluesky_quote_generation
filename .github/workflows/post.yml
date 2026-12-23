@@ -86,24 +86,35 @@ jobs:
           FORCE_POST: ${{ inputs.force == true && 'true' || 'false' }}
         run: python main.py
 
-      - name: Commit and push updated posted.json (only when Supabase is not used)
-        if: ${{ steps.due.outputs.due == 'true' && inputs.dry_run != true }}
+      - name: Commit and push updated posted.json and Bluesky Queue status
+        # always(): queue items marked Failed / interrupted must still be persisted.
+        if: ${{ always() && steps.due.outputs.due == 'true' && inputs.dry_run != true }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
         run: |
-          if [ -n "$SUPABASE_URL" ]; then
-            echo "Supabase is configured; skipping git commit of posted.json."
-            exit 0
-          fi
-          cp posted.json docs/posted.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add posted.json docs/posted.json
-          if git diff --staged --quiet; then
-            echo "No changes to posted.json; skipping commit."
+          if [ -z "$SUPABASE_URL" ]; then
+            cp posted.json docs/posted.json
+            git add posted.json docs/posted.json
           else
-            git commit -m "Update posted.json [skip ci] [vercel skip]"
-            git pull --rebase origin main
-            git push
+            echo "Supabase is configured; skipping git commit of posted.json."
           fi
+          # Queue state always lives in the repo (even when Supabase is used),
+          # so Vercel and the dashboard can see Published / Failed status.
+          [ -d post_queue ] && git add -A post_queue
+          [ -d queue_media ] && git add -A queue_media
+          if git diff --staged --quiet; then
+            echo "No posted/queue changes to commit."
+            exit 0
+          fi
+          git commit -m "Update posted.json/Bluesky queue [skip ci] [vercel skip]"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push; then
+              break
+            fi
+            echo "Push attempt $attempt failed; retrying..."
+            git rebase --abort 2>/dev/null || true
+            sleep 3
+          done

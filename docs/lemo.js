@@ -61,6 +61,7 @@
     { id: "create", label: "Create", icon: "M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" },
     { id: "chat", label: "AI Studio", icon: "M21 12a8 8 0 0 1-8 8H6l-4 2 1.5-5A8 8 0 1 1 21 12z" },
     { id: "designer", label: "Designer Studio", icon: "M4 20h4l11-11-4-4L4 16zM14 5l4 4" },
+    { id: "queue", label: "Bluesky Queue", icon: "M4 6h16M4 12h10M4 18h7M17 13l3-3 3 3M20 10v10" },
     { id: "universe", label: "Quote Universe", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" },
     { id: "explore", label: "Explore", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16 8l-2.5 5.5L8 16l2.5-5.5z" },
     { id: "analytics", label: "Analytics", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
@@ -217,6 +218,24 @@
     },
     analytics: {
       period: 14,
+    },
+    queue: {
+      items: [],
+      loaded: false,
+      loading: false,
+      error: "",
+      filter: "all",
+      selection: new Map(),
+      modalItems: [],
+      modalMode: "selection",
+      modalError: "",
+      addBusy: false,
+      editId: null,
+      editBusy: false,
+      busy: {},
+      designBusy: false,
+      limits: { maxTextLength: 300, maxAltLength: 1000, maxImageBytes: 950000 },
+      lastLoadedAt: 0,
     },
   };
 
@@ -402,8 +421,9 @@
   let onViewHooks = {};
 
   function navHtml() {
-    return NAV.map(
-      (n) =>
+    return NAV.map((n) => {
+      const badge = n.id === "queue" ? '<span class="lq-nav-badge" data-lq-nav-badge="queue" hidden></span>' : "";
+      return (
         '<button type="button" class="lq-nav-btn" data-lq-nav="' +
         n.id +
         '" title="' +
@@ -412,8 +432,11 @@
         icon(n.icon) +
         "<span>" +
         esc(n.label) +
-        "</span></button>"
-    ).join("");
+        "</span>" +
+        badge +
+        "</button>"
+      );
+    }).join("");
   }
 
   function buildViewShell() {
@@ -427,6 +450,7 @@
       '        <button type="button" class="lq-chip" data-lq-nav="create">🎭 Mood generator</button>' +
       '        <button type="button" class="lq-chip" data-lq-nav="chat">💬 AI quote chat</button>' +
       '        <button type="button" class="lq-chip" data-lq-nav="designer">🎨 Designer Studio</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="queue">📬 Bluesky Queue</button>' +
       '        <button type="button" class="lq-chip" data-lq-nav="universe">🌌 Quote Universe</button>' +
       '        <button type="button" class="lq-chip" data-lq-nav="explore">🎲 Explore tools</button>' +
       '        <button type="button" class="lq-chip" data-lq-nav="analytics">📈 Analytics</button>' +
@@ -536,10 +560,11 @@
       group.id = "lqGuideGroup";
       group.innerHTML =
         '<div class="guide-group-title">LemoQuote 2.0 Studio</div>' +
-        '<div class="guide-row"><span class="guide-key">Nav bar</span><span>Switch between Home, Create, AI Studio, Designer Studio, Quote Universe, Explore, Analytics, Archive and Settings. Home keeps every original dashboard card.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Nav bar</span><span>Switch between Home, Create, AI Studio, Designer Studio, Bluesky Queue, Quote Universe, Explore, Analytics, Archive and Settings. Home keeps every original dashboard card.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Create</span><span>Pick multiple moods and an AI personality to generate quote variations. Personality switches never clear your prompt or results.</span></div>' +
         '<div class="guide-row"><span class="guide-key">AI Studio</span><span>Chat naturally about a feeling or situation. Refine, shorten, expand, change tone, regenerate, save to drafts or send to the Designer.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Designer Studio</span><span>Visual quote editor with fonts, sizing, gradients, images, drag positioning, shadows, watermarks, templates, 1:1 / 9:16 / 16:9, undo/redo and PNG export.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Bluesky Queue</span><span>Select quotes in Create or AI Studio (or add a visual from Designer Studio) and send them to the existing Bluesky Bot queue. Preview, edit, schedule or publish immediately — the same scheduler and poster deliver everything.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Quote Universe</span><span>Interactive clustered map of quotes. Drag to pan, scroll to zoom, click a node to see its details and similar quotes.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Explore</span><span>Roulette, Daily Challenge, Quote vs Quote, Hall of Fame, Quote DNA, Remix, Originality Checker and Voice-to-Quote.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Analytics</span><span>Charts built only from real data available here: published archive, posting frequency, categories and your local favourites/votes.</span></div>' +
@@ -616,6 +641,7 @@
       '      <button type="button" class="lq-btn lq-btn-sm" id="lqDesignUndo" title="Undo">↶ Undo</button>' +
       '      <button type="button" class="lq-btn lq-btn-sm" id="lqDesignRedo" title="Redo">↷ Redo</button>' +
       '      <button type="button" class="lq-btn lq-btn-accent" id="lqDesignExport">Export PNG</button>' +
+      '      <button type="button" class="lq-btn lq-btn-queue" id="lqDesignQueue" title="Add this finished design to the Bluesky Queue">＋ Add to Bluesky Queue</button>' +
       "    </div></div>" +
       '  <div class="lq-designer-grid">' +
       '    <div class="lq-panel lq-stage-panel">' +
@@ -740,6 +766,16 @@
       '    <div class="lq-field"><label class="lq-label" for="lqVoiceInput">Spoken thought transcript</label><textarea id="lqVoiceInput" class="lq-textarea" maxlength="600" placeholder="Tap Record and speak, or type a rough thought here…"></textarea></div>' +
       '    <div class="lq-actions"><button type="button" class="lq-btn lq-mic-btn" id="lqVoiceBtn">🎙 Record</button><button type="button" class="lq-btn lq-btn-primary" id="lqVoicePolish">Polish into quote</button><span class="lq-status" id="lqVoiceStatus"></span></div>' +
       '    <div class="lq-quote-list" id="lqVoiceResults"></div>' +
+      "  </div>" +
+      "</section>" +
+      '<section class="lq-view" data-lq-view="queue" hidden>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Bluesky Queue</span><h1>Bluesky Queue</h1><p>Everything here goes through the existing Bluesky bot and scheduler — the same poster, credentials and 10-minute cadence as automatic posting. Add text from Create or AI Studio, or a finished visual from Designer Studio.</p></div>' +
+      '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqQueueRefresh">↻ Refresh</button><button type="button" class="lq-btn lq-btn-sm" data-lq-nav="create">New quote</button><button type="button" class="lq-btn lq-btn-sm lq-btn-accent" data-lq-nav="designer">Open Designer</button></div></div>' +
+      '  <div class="lq-kpi-grid" id="lqQueueStats"></div>' +
+      '  <div class="lq-panel lq-queue-panel">' +
+      '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Queued posts</span><span class="lq-panel-sub" id="lqQueueSummary">Loading queue…</span></div>' +
+      '    <div class="lq-subtabs" id="lqQueueFilters"></div>' +
+      '    <div class="lq-queue-list" id="lqQueueList"><div class="lq-loading"><span class="lq-spinner"></span> Loading queue…</div></div>' +
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="analytics" hidden>' +
@@ -951,12 +987,21 @@
     const o = opts || {};
     const small = o.small ? " sm" : "";
     const cid = o.id || uid();
+    const source = o.source || "create";
+    const qkey = textQueueKey(text);
     return (
-      '<div class="lq-quote-card' +
+      '<div class="lq-quote-card lq-q-item' +
       small +
       '" data-lq-card="' +
       cid +
+      '" data-lq-kind="text" data-lq-source="' +
+      esc(source) +
+      '" data-lq-text="' +
+      esc(text) +
+      '" data-lq-qkey="' +
+      esc(qkey) +
       '">' +
+      queueCardHeadHtml() +
       '<div class="lq-quote-text">' +
       esc(text) +
       "</div>" +
@@ -1002,6 +1047,7 @@
     if (!state.create.results.length) {
       box.innerHTML =
         '<div class="lq-empty">Your generated variations will appear here. Each one can be refined, shortened, expanded, sent to the Designer Studio, or saved to drafts.</div>';
+      syncQueueSelectionUi();
       return;
     }
     box.innerHTML = state.create.results
@@ -1009,9 +1055,11 @@
         createQuoteCardHtml(r.text, {
           id: r.id,
           personality: state.create.personality,
+          source: "create",
         })
       )
       .join("");
+    syncQueueSelectionUi();
   }
 
   function setCreateStatus(msg, cls) {
@@ -1130,7 +1178,7 @@
   }
 
   /* ------------------------------ Transform helper ------------------------------ */
-  async function transformInto(btn, op, text, slot, personality, moods) {
+  async function transformInto(btn, op, text, slot, personality, moods, source) {
     if (!text) return;
     if (!slot) return;
     const orig = btn ? btn.textContent : "";
@@ -1152,9 +1200,10 @@
       GENERATED.addMany(texts, { kind: "transform:" + op, personality: personality || "original", topic: text.slice(0, 120) });
       slot.innerHTML =
         '<div class="lq-quote-list">' +
-        texts.map((t) => createQuoteCardHtml(t, { small: true, transform: false, personality })).join("") +
+        texts.map((t) => createQuoteCardHtml(t, { small: true, transform: false, personality, source: source || "create" })).join("") +
         "</div>";
       renderHome();
+      syncQueueSelectionUi();
     } catch (err) {
       slot.innerHTML = '<div class="lq-status err">' + esc(err && err.message ? err.message : "Rewrite failed.") + "</div>";
     } finally {
@@ -1225,10 +1274,17 @@
             if (m.reply) html += '<div class="lq-bubble">' + esc(m.reply) + "</div>";
             qs.forEach((t, qi) => {
               const vid = "v" + idx + "_" + qi;
+              const vkey = textQueueKey(t);
               html +=
-                '<div class="lq-variation" data-lq-variation="' +
+                '<div class="lq-variation lq-q-item" data-lq-variation="' +
                 vid +
-                '"><div class="lq-variation-text">' +
+                '" data-lq-kind="text" data-lq-source="ai-studio" data-lq-text="' +
+                esc(t) +
+                '" data-lq-qkey="' +
+                esc(vkey) +
+                '">' +
+                queueCardHeadHtml() +
+                '<div class="lq-variation-text">' +
                 esc(t) +
                 "</div>" +
                 '<div class="lq-actions">' +
@@ -1267,6 +1323,7 @@
       const last = state.chat.messages[state.chat.messages.length - 1];
       prov.textContent = last && last.provider ? "via " + last.provider : "";
     }
+    syncQueueSelectionUi();
   }
 
   async function sendChat(message, replaceIndex) {
@@ -1513,6 +1570,1653 @@
     }
   }
 
+  /* ------------------------------ Bluesky Queue: core helpers ------------------------------ */
+  const QUEUE_STATUS_LABELS = {
+    pending: "Pending",
+    scheduled: "Scheduled",
+    posting: "Publishing",
+    published: "Published",
+    failed: "Failed",
+  };
+  const QUEUE_SOURCE_LABELS = {
+    create: "Create",
+    "ai-studio": "AI Studio",
+    designer: "Designer Studio",
+  };
+  const QUEUE_ACTIVE_STATUSES = new Set(["pending", "scheduled", "posting"]);
+  const QUEUE_FILTERS = [
+    { id: "all", label: "All" },
+    { id: "active", label: "Active" },
+    { id: "pending", label: "Pending" },
+    { id: "scheduled", label: "Scheduled" },
+    { id: "published", label: "Published" },
+    { id: "failed", label: "Failed" },
+  ];
+
+  function queueLimits() {
+    return state.queue.limits || { maxTextLength: 300, maxAltLength: 1000, maxImageBytes: 950000 };
+  }
+
+  function queueNormText(text) {
+    return String(text == null ? "" : text).replace(/\r\n/g, "\n").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+
+  function textQueueKey(text) {
+    return "text:" + queueNormText(text);
+  }
+
+  function queueSourceLabel(source) {
+    const s = String(source || "").toLowerCase();
+    if (s === "chat") return "AI Studio";
+    return QUEUE_SOURCE_LABELS[s] || "Create";
+  }
+
+  function safeImageSrc(url) {
+    const u = String(url || "").trim();
+    if (/^data:image\/(png|jpe?g|webp);base64,/i.test(u)) return u;
+    if (/^https:\/\/raw\.githubusercontent\.com\//i.test(u)) return u;
+    if (/^\.?\//.test(u)) return u;
+    return "";
+  }
+
+  function queueActiveTextExists(text) {
+    const n = queueNormText(text);
+    if (!n) return false;
+    return state.queue.items.some(
+      (it) => it && it.kind === "text" && QUEUE_ACTIVE_STATUSES.has(it.status) && queueNormText(it.text) === n
+    );
+  }
+
+  function queueActiveMediaExists(sha) {
+    if (!sha) return false;
+    return state.queue.items.some(
+      (it) => it && it.kind === "image" && QUEUE_ACTIVE_STATUSES.has(it.status) && it.media && it.media.sha256 === sha
+    );
+  }
+
+  function queueActiveCount() {
+    return state.queue.items.filter((it) => it && QUEUE_ACTIVE_STATUSES.has(it.status)).length;
+  }
+
+  function queuePayloadFromEl(el) {
+    const text = el.dataset.lqText || "";
+    const source = el.dataset.lqSource || "create";
+    return {
+      key: textQueueKey(text),
+      kind: "text",
+      text,
+      alt: "",
+      source,
+      sourceLabel: queueSourceLabel(source),
+      media: null,
+    };
+  }
+
+  function queueSelectFromEl(el) {
+    const payload = queuePayloadFromEl(el);
+    if (!String(payload.text || "").trim()) return;
+    if (!state.queue.selection.has(payload.key)) state.queue.selection.set(payload.key, payload);
+    syncQueueSelectionUi();
+  }
+
+  function queueToggleFromEl(el) {
+    const payload = queuePayloadFromEl(el);
+    if (state.queue.selection.has(payload.key)) state.queue.selection.delete(payload.key);
+    else if (String(payload.text || "").trim()) state.queue.selection.set(payload.key, payload);
+    syncQueueSelectionUi();
+  }
+
+  function queueCardHeadHtml() {
+    return (
+      '<div class="lq-q-head">' +
+      '<button type="button" class="lq-q-check" data-lq-act="queue-toggle" aria-pressed="false" aria-label="Select quote for Bluesky Queue" title="Select for Bluesky Queue"><span class="lq-q-check-mark" aria-hidden="true">✓</span></button>' +
+      '<span class="lq-q-badge" hidden></span>' +
+      '<button type="button" class="lq-btn lq-btn-sm lq-btn-queue lq-q-add" data-lq-act="queue-add" title="Preview and add to the Bluesky Queue">Add to Bluesky Queue</button>' +
+      "</div>"
+    );
+  }
+
+  function renderQueueNavBadge() {
+    document.querySelectorAll("[data-lq-nav-badge='queue']").forEach((b) => {
+      const n = queueActiveCount();
+      if (n > 0) {
+        b.hidden = false;
+        b.textContent = n > 99 ? "99+" : String(n);
+      } else {
+        b.hidden = true;
+        b.textContent = "";
+      }
+    });
+  }
+
+  function syncQueueSelectionUi() {
+    if (els.viewRoot) {
+      els.viewRoot.querySelectorAll("[data-lq-qkey]").forEach((el) => {
+        const key = el.dataset.lqQkey;
+        const selected = state.queue.selection.has(key);
+        const queued = queueActiveTextExists(el.dataset.lqText || "");
+        el.classList.toggle("lq-q-selected", selected);
+        el.classList.toggle("lq-q-queued", queued);
+        const chk = el.querySelector(".lq-q-check");
+        if (chk) {
+          chk.setAttribute("aria-pressed", selected ? "true" : "false");
+          chk.setAttribute("aria-label", selected ? "Remove from Bluesky Queue selection" : "Select quote for Bluesky Queue");
+          chk.title = selected ? "Selected — click to remove" : "Select for Bluesky Queue";
+        }
+        const badge = el.querySelector(".lq-q-badge");
+        if (badge) {
+          if (selected) {
+            badge.hidden = false;
+            badge.textContent = "Selected";
+            badge.className = "lq-q-badge selected";
+          } else if (queued) {
+            badge.hidden = false;
+            badge.textContent = "In queue";
+            badge.className = "lq-q-badge queued";
+          } else {
+            badge.hidden = true;
+            badge.textContent = "";
+            badge.className = "lq-q-badge";
+          }
+        }
+      });
+    }
+    renderQueueBar();
+    renderQueueNavBadge();
+  }
+
+  function renderQueueBar() {
+    const bar = $("lqQueueBar");
+    if (!bar) return;
+    const count = state.queue.selection.size;
+    if (!count) {
+      bar.hidden = true;
+      document.body.classList.remove("lq-has-queue-bar");
+      return;
+    }
+    bar.hidden = false;
+    document.body.classList.add("lq-has-queue-bar");
+    const c = $("lqQueueBarCount");
+    if (c) c.textContent = count + (count === 1 ? " item selected" : " items selected");
+    const sub = $("lqQueueBarSub");
+    if (sub) sub.textContent = "Review, edit, then add to the Bluesky Queue";
+  }
+
+  /* ------------------------------ Bluesky Queue: API ------------------------------ */
+  async function queueApi(payload, method) {
+    const opts = {
+      method: method || (payload ? "POST" : "GET"),
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+      cache: "no-store",
+    };
+    if (payload) opts.body = JSON.stringify(payload);
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      opts.signal = AbortSignal.timeout(45000);
+    }
+    let res;
+    try {
+      res = await fetch("/api/queue", opts);
+    } catch (_) {
+      throw new Error("Could not reach the queue endpoint. Check your connection and try again.");
+    }
+    let data = {};
+    try {
+      data = await res.json();
+    } catch (_) {}
+    if (!res.ok) {
+      if (res.status === 401) throw new Error("Session expired. Lock and sign in again.");
+      if (res.status === 429) throw new Error(data.error || "Rate limit reached — wait a moment and try again.");
+      throw new Error(data.error || "Queue request failed (" + res.status + ").");
+    }
+    return data || {};
+  }
+
+  async function triggerQueuePublish() {
+    let res;
+    try {
+      res = await fetch("/api/trigger", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ force: true }),
+      });
+    } catch (_) {
+      throw new Error("could not reach the trigger endpoint");
+    }
+    let data = {};
+    try {
+      data = await res.json();
+    } catch (_) {}
+    if (!res.ok) throw new Error(data.error || "trigger failed (" + res.status + ")");
+    return data;
+  }
+
+  function upsertQueueItem(item) {
+    if (!item || !item.id) return;
+    const arr = state.queue.items.slice();
+    const idx = arr.findIndex((x) => x && x.id === item.id);
+    if (idx >= 0) arr[idx] = item;
+    else arr.unshift(item);
+    state.queue.items = arr;
+    state.queue.loaded = true;
+  }
+
+  async function refreshQueue(opts) {
+    const o = opts || {};
+    if (state.queue.loading) return;
+    state.queue.loading = true;
+    if (!o.silent) state.queue.error = "";
+    renderQueue();
+    try {
+      const data = await queueApi(null, "GET");
+      state.queue.items = Array.isArray(data.items) ? data.items : [];
+      if (data.limits && typeof data.limits === "object") {
+        state.queue.limits = Object.assign({}, state.queue.limits, data.limits);
+      }
+      state.queue.loaded = true;
+      state.queue.error = "";
+      state.queue.lastLoadedAt = Date.now();
+    } catch (err) {
+      state.queue.error = err && err.message ? err.message : "Could not load the Bluesky Queue.";
+    } finally {
+      state.queue.loading = false;
+      renderQueue();
+      syncQueueSelectionUi();
+    }
+  }
+
+  /* ------------------------------ Bluesky Queue: time helpers ------------------------------ */
+  function toLocalDatetimeValue(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    return (
+      d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes())
+    );
+  }
+
+  function defaultScheduleValue() {
+    const d = new Date(Date.now() + 60 * 60 * 1000);
+    d.setSeconds(0, 0);
+    return toLocalDatetimeValue(d.toISOString());
+  }
+
+  function parseScheduleInput(value) {
+    if (!value) return { error: "Pick a date and time, or choose automatic publishing." };
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return { error: "That scheduled time is not valid." };
+    if (d.getTime() < Date.now() + 30000) return { error: "Pick a future time (or use Post now for immediate publishing)." };
+    return { iso: d.toISOString(), ms: d.getTime() };
+  }
+
+  function formatQueueTime(iso, withTime) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    try {
+      return withTime === false
+        ? d.toLocaleDateString()
+        : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    } catch (_) {
+      return d.toLocaleString();
+    }
+  }
+
+  function blueskyUriToUrl(uri) {
+    const m = String(uri || "").match(/^at:\/\/([^/]+)\/app\.bsky\.feed\.post\/([^/]+)$/);
+    if (!m) return "";
+    return "https://bsky.app/profile/" + encodeURIComponent(m[1]) + "/post/" + encodeURIComponent(m[2]);
+  }
+
+  /* ------------------------------ Bluesky Queue: list rendering ------------------------------ */
+  function canEditQueueItem(it) {
+    return Boolean(it && it.status !== "published" && it.status !== "posting");
+  }
+
+  function queueMediaUrl(it) {
+    if (!it || !it.media || !it.media.url) return "";
+    const base = safeImageSrc(it.media.url);
+    if (!base) return "";
+    const v = it.media.sha256 ? String(it.media.sha256).slice(0, 10) : "";
+    if (!v) return base;
+    return base + (base.includes("?") ? "&" : "?") + "v=" + encodeURIComponent(v);
+  }
+
+  function bindQueueImageFallbacks(container) {
+    if (!container) return;
+    container.querySelectorAll("img.lq-q-img").forEach((img) => {
+      if (img.dataset.lqBound) return;
+      img.dataset.lqBound = "1";
+      img.addEventListener("error", () => {
+        const fb = document.createElement("div");
+        fb.className = "lq-q-thumb-missing";
+        fb.textContent = "Image unavailable";
+        img.replaceWith(fb);
+      });
+    });
+  }
+
+  function sortedQueueItems() {
+    const rank = { posting: 0, scheduled: 1, pending: 2, failed: 3, published: 4 };
+    return state.queue.items.slice().sort((a, b) => {
+      const ra = rank[a.status] == null ? 5 : rank[a.status];
+      const rb = rank[b.status] == null ? 5 : rank[b.status];
+      if (ra !== rb) return ra - rb;
+      if (a.status === "scheduled" || a.status === "pending" || a.status === "posting") {
+        const ta = Date.parse(a.scheduledAt || a.createdAt) || 0;
+        const tb = Date.parse(b.scheduledAt || b.createdAt) || 0;
+        return ta - tb;
+      }
+      const ua = Date.parse(a.updatedAt || a.publishedAt || a.createdAt) || 0;
+      const ub = Date.parse(b.updatedAt || b.publishedAt || b.createdAt) || 0;
+      return ub - ua;
+    });
+  }
+
+  function queueItemHtml(it) {
+    const status = QUEUE_STATUS_LABELS[it.status] ? it.status : "pending";
+    const label = QUEUE_STATUS_LABELS[status] || status;
+    const sourceLabel = it.sourceLabel || queueSourceLabel(it.source);
+    const editable = canEditQueueItem(it);
+    const busy = state.queue.busy[it.id] || "";
+    const text = String(it.text || "");
+    const isImg = it.kind === "image";
+    const postUrl = blueskyUriToUrl(it.uri);
+    let html = '<article class="lq-queue-card lq-q-status-' + esc(status) + (busy ? " is-busy" : "") + '" data-lq-qid="' + esc(it.id) + '">';
+    if (isImg) {
+      const url = queueMediaUrl(it);
+      html +=
+        '<button type="button" class="lq-q-thumb lq-q-thumb-btn" data-lq-qact="preview" data-lq-qid="' +
+        esc(it.id) +
+        '" title="Preview visual" aria-label="Preview visual">' +
+        (url
+          ? '<img class="lq-q-img" src="' + esc(url) + '" alt="' + esc(it.alt || "Queued visual") + '" loading="lazy" />'
+          : '<span class="lq-q-thumb-missing">Image unavailable</span>') +
+        '<span class="lq-q-thumb-zoom">Preview</span></button>';
+    }
+    html += '<div class="lq-queue-main">';
+    html +=
+      '<div class="lq-queue-meta">' +
+      '<span class="lq-q-pill status ' + esc(status) + '">' + esc(label) + "</span>" +
+      '<span class="lq-q-pill source">' + esc(sourceLabel) + "</span>" +
+      '<span class="lq-q-pill type">' + (isImg ? "Visual" : "Text") + "</span>" +
+      (busy ? '<span class="lq-status"><span class="lq-spinner"></span> ' + esc(busy) + "…</span>" : "") +
+      "</div>";
+    if (isImg) {
+      html +=
+        '<div class="lq-queue-text lq-queue-caption">' +
+        (text.trim() ? esc(text) : '<span class="lq-muted">No caption — image only</span>') +
+        "</div>";
+      if (it.alt && String(it.alt).trim()) {
+        html += '<div class="lq-queue-alt"><span class="lq-q-mini">Alt</span> ' + esc(it.alt) + "</div>";
+      }
+    } else {
+      html += '<div class="lq-queue-text">' + esc(text) + "</div>";
+    }
+    const metaBits = ["Added " + esc(formatQueueTime(it.createdAt))];
+    if (it.status === "scheduled" && it.scheduledAt) metaBits.push("Scheduled for " + esc(formatQueueTime(it.scheduledAt)));
+    if (it.status === "pending") metaBits.push("Next available slot");
+    if (it.publishedAt) metaBits.push("Published " + esc(formatQueueTime(it.publishedAt)));
+    html += '<div class="lq-queue-times">' + metaBits.join(" · ") + "</div>";
+    if (it.error) html += '<div class="lq-queue-error">⚠ ' + esc(it.error) + "</div>";
+    html += '<div class="lq-actions lq-queue-actions">';
+    if (isImg) {
+      html +=
+        '<button type="button" class="lq-btn lq-btn-sm" data-lq-qact="preview" data-lq-qid="' +
+        esc(it.id) +
+        '"' + (busy ? " disabled" : "") + ">Preview</button>";
+    }
+    if (editable) {
+      html +=
+        '<button type="button" class="lq-btn lq-btn-sm" data-lq-qact="edit" data-lq-qid="' +
+        esc(it.id) +
+        '"' + (busy ? " disabled" : "") + ">Edit</button>";
+    }
+    if (it.status === "failed") {
+      html +=
+        '<button type="button" class="lq-btn lq-btn-sm lq-btn-primary" data-lq-qact="retry" data-lq-qid="' +
+        esc(it.id) +
+        '"' + (busy ? " disabled" : "") + ">↻ Retry</button>";
+    }
+    if (it.status !== "posting") {
+      html +=
+        '<button type="button" class="lq-btn lq-btn-sm lq-btn-danger" data-lq-qact="remove" data-lq-qid="' +
+        esc(it.id) +
+        '"' + (busy ? " disabled" : "") + ">Remove</button>";
+    }
+    if (postUrl) {
+      html +=
+        '<a class="lq-btn lq-btn-sm" href="' + esc(postUrl) + '" target="_blank" rel="noopener noreferrer">View on Bluesky ↗</a>';
+    }
+    html += "</div></div></article>";
+    return html;
+  }
+
+  function renderQueueStats() {
+    const box = $("lqQueueStats");
+    if (!box) return;
+    const items = state.queue.items;
+    const count = (st) => items.filter((it) => it && it.status === st).length;
+    const cards = [
+      { label: "Active", value: queueActiveCount(), hint: "Pending, scheduled or publishing" },
+      { label: "Scheduled", value: count("scheduled"), hint: "Waiting for their time slot" },
+      { label: "Published", value: count("published"), hint: "Delivered through the bot" },
+      { label: "Failed", value: count("failed"), hint: "Need attention or a retry" },
+    ];
+    box.innerHTML = cards
+      .map(
+        (c) =>
+          '<div class="lq-kpi"><span class="lq-kpi-label">' +
+          c.label +
+          '</span><span class="lq-kpi-value">' +
+          c.value +
+          '</span><span class="lq-kpi-hint">' +
+          c.hint +
+          "</span></div>"
+      )
+      .join("");
+  }
+
+  function renderQueueFilters() {
+    const box = $("lqQueueFilters");
+    if (!box) return;
+    const items = state.queue.items;
+    const countFor = (id) => {
+      if (id === "all") return items.length;
+      if (id === "active") return items.filter((it) => it && QUEUE_ACTIVE_STATUSES.has(it.status)).length;
+      return items.filter((it) => it && it.status === id).length;
+    };
+    box.innerHTML = QUEUE_FILTERS.map(
+      (f) =>
+        '<button type="button" class="lq-chip' +
+        (state.queue.filter === f.id ? " active" : "") +
+        '" data-lq-qact="filter" data-lq-qfilter="' +
+        f.id +
+        '">' +
+        esc(f.label) +
+        ' <span class="lq-q-filter-count">' +
+        countFor(f.id) +
+        "</span></button>"
+    ).join("");
+  }
+
+  function renderQueue() {
+    renderQueueStats();
+    renderQueueFilters();
+    renderQueueNavBadge();
+    const list = $("lqQueueList");
+    const summary = $("lqQueueSummary");
+    if (!list) return;
+    const q = state.queue;
+    if (summary) {
+      if (q.error) summary.textContent = "Queue unavailable";
+      else if (q.loading && !q.loaded) summary.textContent = "Loading queue…";
+      else if (q.loading) summary.textContent = "Refreshing…";
+      else if (!q.loaded) summary.textContent = "Loading queue…";
+      else {
+        summary.textContent =
+          q.items.length +
+          " total · " +
+          queueActiveCount() +
+          " active" +
+          (q.lastLoadedAt
+            ? " · updated " + new Date(q.lastLoadedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+            : "");
+      }
+    }
+    if (q.loading && !q.loaded) {
+      list.innerHTML = '<div class="lq-loading"><span class="lq-spinner"></span> Loading your Bluesky Queue…</div>';
+      return;
+    }
+    if (q.error && !q.items.length) {
+      list.innerHTML =
+        '<div class="lq-empty lq-queue-error-box"><div>⚠ ' +
+        esc(q.error) +
+        '</div><div class="lq-actions" style="justify-content:center;margin-top:10px;"><button type="button" class="lq-btn lq-btn-sm" data-lq-qact="refresh">Try again</button></div></div>';
+      return;
+    }
+    const items = sortedQueueItems();
+    const filtered = items.filter((it) => {
+      if (!it) return false;
+      if (q.filter === "all") return true;
+      if (q.filter === "active") return QUEUE_ACTIVE_STATUSES.has(it.status);
+      return it.status === q.filter;
+    });
+    let html = "";
+    if (q.error) {
+      html +=
+        '<div class="lq-queue-banner err">⚠ ' +
+        esc(q.error) +
+        ' <button type="button" class="lq-btn lq-btn-sm" data-lq-qact="refresh">Retry</button></div>';
+    }
+    if (!items.length) {
+      html +=
+        '<div class="lq-empty lq-queue-empty"><div class="lq-queue-empty-icon">📬</div><strong>Your Bluesky Queue is empty</strong>' +
+        "<div>Select quotes in Create or AI Studio, or finish a design in Designer Studio and choose “Add to Bluesky Queue”." +
+        '</div><div class="lq-actions" style="justify-content:center;margin-top:12px;"><button type="button" class="lq-btn lq-btn-primary lq-btn-sm" data-lq-nav="create">Open Create</button><button type="button" class="lq-btn lq-btn-sm" data-lq-nav="designer">Open Designer</button></div></div>';
+    } else if (!filtered.length) {
+      html +=
+        '<div class="lq-empty">No ' +
+        esc(q.filter === "active" ? "active" : q.filter) +
+        ' posts in the queue. <button type="button" class="lq-btn lq-btn-sm" data-lq-qact="filter" data-lq-qfilter="all" style="margin-left:8px;">Show all</button></div>';
+    } else {
+      html += filtered.map(queueItemHtml).join("");
+    }
+    list.innerHTML = html;
+    bindQueueImageFallbacks(list);
+  }
+
+  /* ------------------------------ Bluesky Queue: item actions ------------------------------ */
+  async function queueRemoveItem(id) {
+    const it = state.queue.items.find((x) => x.id === id);
+    if (!it || state.queue.busy[id]) return;
+    const ok = await queueConfirm({
+      title: it.status === "published" ? "Remove from queue history?" : "Remove from Bluesky Queue?",
+      message:
+        it.status === "published"
+          ? "This removes the published record from the queue list and its stored file. The Bluesky post itself stays live."
+          : "This deletes the queued post from the repository so the bot will not publish it.",
+      confirmLabel: "Remove",
+    });
+    if (!ok) return;
+    state.queue.busy[id] = "Removing";
+    renderQueue();
+    try {
+      await queueApi({ action: "remove", id });
+      state.queue.items = state.queue.items.filter((x) => x.id !== id);
+      delete state.queue.busy[id];
+      toast("Removed from the Bluesky Queue");
+      syncQueueSelectionUi();
+      renderQueue();
+    } catch (err) {
+      delete state.queue.busy[id];
+      toast(err && err.message ? err.message : "Could not remove this item");
+      renderQueue();
+    }
+  }
+
+  async function queueRetryItem(id) {
+    const it = state.queue.items.find((x) => x.id === id);
+    if (!it || state.queue.busy[id]) return;
+    state.queue.busy[id] = "Retrying";
+    renderQueue();
+    try {
+      const data = await queueApi({ action: "retry", id });
+      if (data.item) upsertQueueItem(data.item);
+      delete state.queue.busy[id];
+      toast("Moved back to the queue — it will publish on the next slot");
+      syncQueueSelectionUi();
+      renderQueue();
+    } catch (err) {
+      delete state.queue.busy[id];
+      toast(err && err.message ? err.message : "Could not retry this item");
+      renderQueue();
+    }
+  }
+
+  function openQueueLightbox(id) {
+    const it = state.queue.items.find((x) => x.id === id);
+    if (!it || it.kind !== "image") return;
+    const imgBox = $("lqQueueLightboxImg");
+    const meta = $("lqQueueLightboxMeta");
+    const url = queueMediaUrl(it);
+    if (imgBox) {
+      imgBox.innerHTML = url
+        ? '<img class="lq-q-img" src="' + esc(url) + '" alt="' + esc(it.alt || "Queued visual") + '" />'
+        : '<div class="lq-q-thumb-missing">Image unavailable</div>';
+    }
+    if (meta) {
+      meta.innerHTML =
+        '<div class="lq-queue-meta"><span class="lq-q-pill status ' +
+        esc(it.status) +
+        '">' +
+        esc(QUEUE_STATUS_LABELS[it.status] || it.status) +
+        '</span><span class="lq-q-pill source">' +
+        esc(it.sourceLabel || queueSourceLabel(it.source)) +
+        "</span>" +
+        (it.scheduledAt ? '<span class="lq-q-pill type">' + esc(formatQueueTime(it.scheduledAt)) + "</span>" : "") +
+        "</div>" +
+        (String(it.text || "").trim() ? '<div class="lq-lightbox-caption">' + esc(it.text) + "</div>" : "") +
+        (String(it.alt || "").trim() ? '<div class="lq-queue-alt"><span class="lq-q-mini">Alt</span> ' + esc(it.alt) + "</div>" : "");
+    }
+    bindQueueImageFallbacks(imgBox);
+    openQueueOverlay($("lqQueueLightbox"));
+  }
+
+  /* ------------------------------ Bluesky Queue: overlays + add/edit modals ------------------------------ */
+  const queueOverlayStack = [];
+  let queueConfirmResolver = null;
+
+  function ensureQueueDom() {
+    if ($("lqQueueAddModal")) return;
+    const wrap = document.createElement("div");
+    wrap.id = "lqQueueDom";
+    wrap.innerHTML =
+      '<div class="lq-queue-bar" id="lqQueueBar" hidden role="region" aria-label="Bluesky Queue selection">' +
+      '  <div class="lq-queue-bar-info"><span class="lq-queue-bar-icon" aria-hidden="true">📬</span><div><strong id="lqQueueBarCount">0 items selected</strong><span id="lqQueueBarSub">Review, edit, then add to the Bluesky Queue</span></div></div>' +
+      '  <div class="lq-queue-bar-actions"><button type="button" class="lq-btn lq-btn-sm lq-btn-queue" id="lqQueueBarAdd">Add selected to queue</button><button type="button" class="lq-btn lq-btn-sm" id="lqQueueBarClear">Clear selection</button></div>' +
+      "</div>" +
+      '<div class="lq-overlay" id="lqQueueAddModal" hidden>' +
+      '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
+      '  <div class="lq-modal-card lq-q-modal" role="dialog" aria-modal="true" aria-labelledby="lqQueueAddTitle" tabindex="-1">' +
+      '    <div class="lq-modal-head"><div><h2 id="lqQueueAddTitle">Add to Bluesky Queue</h2><p class="lq-modal-sub" id="lqQueueAddSub">Preview and edit before adding. Nothing publishes until you confirm.</p></div><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close">×</button></div>' +
+      '    <div class="lq-modal-body" id="lqQueueAddBody"></div>' +
+      '    <div class="lq-modal-foot"><div class="lq-q-modal-error" id="lqQueueAddError" hidden></div><div class="lq-modal-foot-actions"><button type="button" class="lq-btn" data-lq-qclose="1">Cancel</button><button type="button" class="lq-btn lq-btn-queue" id="lqQueueAddConfirm">Add to queue</button></div></div>' +
+      "  </div>" +
+      "</div>" +
+      '<div class="lq-overlay" id="lqQueueEditModal" hidden>' +
+      '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
+      '  <div class="lq-modal-card lq-q-modal" role="dialog" aria-modal="true" aria-labelledby="lqQueueEditTitle" tabindex="-1">' +
+      '    <div class="lq-modal-head"><div><h2 id="lqQueueEditTitle">Edit queued post</h2><p class="lq-modal-sub">Changes are saved to the queue item before it publishes.</p></div><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close">×</button></div>' +
+      '    <div class="lq-modal-body" id="lqQueueEditBody"></div>' +
+      '    <div class="lq-modal-foot"><div class="lq-q-modal-error" id="lqQueueEditError" hidden></div><div class="lq-modal-foot-actions"><button type="button" class="lq-btn" data-lq-qclose="1">Cancel</button><button type="button" class="lq-btn lq-btn-queue" id="lqQueueEditSave">Save changes</button></div></div>' +
+      "  </div>" +
+      "</div>" +
+      '<div class="lq-overlay" id="lqQueueLightbox" hidden>' +
+      '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
+      '  <div class="lq-modal-card lq-q-lightbox-card" role="dialog" aria-modal="true" aria-label="Visual preview" tabindex="-1">' +
+      '    <div class="lq-modal-head"><h2>Visual preview</h2><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close">×</button></div>' +
+      '    <div class="lq-modal-body"><div class="lq-q-lightbox-img" id="lqQueueLightboxImg"></div><div class="lq-q-lightbox-meta" id="lqQueueLightboxMeta"></div></div>' +
+      "  </div>" +
+      "</div>" +
+      '<div class="lq-overlay" id="lqQueueConfirmModal" hidden>' +
+      '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
+      '  <div class="lq-modal-card lq-q-confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="lqQueueConfirmTitle" tabindex="-1">' +
+      '    <div class="lq-modal-head"><h2 id="lqQueueConfirmTitle">Are you sure?</h2></div>' +
+      '    <div class="lq-modal-body"><p class="lq-q-confirm-msg" id="lqQueueConfirmMsg"></p></div>' +
+      '    <div class="lq-modal-foot"><div></div><div class="lq-modal-foot-actions"><button type="button" class="lq-btn" id="lqQueueConfirmCancel" data-lq-qclose="1">Cancel</button><button type="button" class="lq-btn lq-btn-danger" id="lqQueueConfirmOk">Confirm</button></div></div>' +
+      "  </div>" +
+      "</div>";
+    document.body.appendChild(wrap);
+  }
+
+  function openQueueOverlay(el) {
+    if (!el) return;
+    ensureQueueDom();
+    if (!el.hidden && el.classList.contains("is-open")) return;
+    el.hidden = false;
+    void el.offsetWidth;
+    el.classList.add("is-open");
+    if (!queueOverlayStack.includes(el)) queueOverlayStack.push(el);
+    document.body.classList.add("lq-overlay-open");
+  }
+
+  function closeQueueOverlay(el) {
+    if (!el) return;
+    el.classList.remove("is-open");
+    const idx = queueOverlayStack.indexOf(el);
+    if (idx >= 0) queueOverlayStack.splice(idx, 1);
+    if (!queueOverlayStack.length) document.body.classList.remove("lq-overlay-open");
+    setTimeout(() => {
+      if (!el.classList.contains("is-open")) el.hidden = true;
+    }, 190);
+  }
+
+  function queueConfirm(opts) {
+    const o = opts || {};
+    ensureQueueDom();
+    return new Promise((resolve) => {
+      queueConfirmResolver = resolve;
+      const t = $("lqQueueConfirmTitle");
+      if (t) t.textContent = o.title || "Are you sure?";
+      const m = $("lqQueueConfirmMsg");
+      if (m) m.textContent = o.message || "";
+      const ok = $("lqQueueConfirmOk");
+      if (ok) ok.textContent = o.confirmLabel || "Confirm";
+      const cancel = $("lqQueueConfirmCancel");
+      if (cancel) cancel.textContent = o.cancelLabel || "Cancel";
+      openQueueOverlay($("lqQueueConfirmModal"));
+      if (ok) {
+        try {
+          ok.focus();
+        } catch (_) {}
+      }
+    });
+  }
+
+  function resolveQueueConfirm(value) {
+    const modal = $("lqQueueConfirmModal");
+    if (modal) closeQueueOverlay(modal);
+    const resolver = queueConfirmResolver;
+    queueConfirmResolver = null;
+    if (resolver) resolver(Boolean(value));
+  }
+
+  function queueSelectedTiming(name) {
+    const inputs = document.querySelectorAll('input[name="' + name + '"]');
+    for (let i = 0; i < inputs.length; i++) {
+      if (inputs[i].checked) return inputs[i].value;
+    }
+    return "auto";
+  }
+
+  function isQueueModalDup(it) {
+    if (!it) return false;
+    if (it.kind === "image") return queueActiveMediaExists(it.media && it.media.sha256);
+    return queueActiveTextExists(it.text);
+  }
+
+  async function sha256DataUrl(dataUrl) {
+    try {
+      if (!(window.crypto && window.crypto.subtle && typeof atob === "function")) return "";
+      const m = String(dataUrl || "").match(/^data:[^;]+;base64,(.+)$/);
+      if (!m) return "";
+      const bin = atob(m[1].replace(/\s+/g, ""));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const digest = await window.crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function updateAddTimingUi() {
+    const mode = queueSelectedTiming("lqQueueTiming");
+    const row = $("lqQueueAddScheduleRow");
+    if (row) row.hidden = mode !== "schedule";
+    const note = $("lqQueueAddTimingNote");
+    if (note) {
+      note.textContent =
+        mode === "now"
+          ? "The existing bot is triggered immediately after adding. Queued posts publish before the next auto-generated quote — give it a few seconds, then refresh."
+          : mode === "schedule"
+          ? "The scheduler picks it up once the chosen time has passed, on the existing bot cadence."
+          : "Queued posts use the same Bluesky bots, credentials and 10-minute scheduler as automatic posting. Identical active posts are skipped automatically.";
+    }
+    document.querySelectorAll("#lqQueueAddModal .lq-q-timing-opt").forEach((l) => {
+      const r = l.querySelector("input");
+      l.classList.toggle("active", Boolean(r && r.checked));
+    });
+  }
+
+  function renderAddError() {
+    const el = $("lqQueueAddError");
+    if (!el) return;
+    el.textContent = state.queue.modalError || "";
+    el.hidden = !state.queue.modalError;
+  }
+
+  function updateAddConfirmButton() {
+    const btn = $("lqQueueAddConfirm");
+    if (!btn) return;
+    const q = state.queue;
+    const n = q.modalItems.length;
+    if (q.addBusy) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="lq-spinner"></span> Adding…';
+      return;
+    }
+    const mode = queueSelectedTiming("lqQueueTiming");
+    btn.disabled = !n;
+    btn.textContent =
+      mode === "now"
+        ? "Add & post now"
+        : n === 1
+        ? "Add 1 item to queue"
+        : "Add " + n + " items to queue";
+  }
+
+  function renderQueueAddModal() {
+    const q = state.queue;
+    ensureQueueDom();
+    const body = $("lqQueueAddBody");
+    const title = $("lqQueueAddTitle");
+    const sub = $("lqQueueAddSub");
+    if (!body) return;
+    const items = q.modalItems;
+    const lim = queueLimits();
+    const maxText = lim.maxTextLength || 300;
+    const maxAlt = lim.maxAltLength || 1000;
+    const imageOnly = items.length === 1 && items[0].kind === "image";
+    if (title) title.textContent = imageOnly ? "Add visual to Bluesky Queue" : "Add to Bluesky Queue";
+    if (sub) {
+      sub.textContent = imageOnly
+        ? "The generated canvas image is uploaded as-is (JPEG for Bluesky). Caption and alt text are optional."
+        : items.length === 1
+        ? "Review and edit the quote before adding it to the queue."
+        : "Review and edit each quote. Uncheck or remove any you do not want to add.";
+    }
+    let html = '<div class="lq-q-modal-items">';
+    items.forEach((it, i) => {
+      const isImg = it.kind === "image";
+      const srcLabel = it.sourceLabel || queueSourceLabel(it.source);
+      html += '<div class="lq-q-modal-item' + (isImg ? " is-image" : "") + '" data-lq-qmodal-item="' + i + '">';
+      html +=
+        '<div class="lq-q-modal-item-head"><div class="lq-queue-meta"><span class="lq-q-pill source">' +
+        esc(srcLabel) +
+        '</span><span class="lq-q-pill type">' +
+        (isImg ? "Visual" : "Text") +
+        "</span></div>" +
+        '<button type="button" class="lq-q-icon-btn" data-lq-qmodal-remove="' +
+        i +
+        '" title="Remove from this batch" aria-label="Remove from this batch">×</button></div>';
+      if (isImg) {
+        const m = it.media || {};
+        const metaBits = [];
+        if (m.width && m.height) metaBits.push(m.width + " × " + m.height);
+        if (m.bytes) metaBits.push(Math.max(1, Math.round(m.bytes / 1024)) + " KB");
+        metaBits.push("JPEG");
+        html +=
+          '<div class="lq-q-modal-preview">' +
+          (m.dataUrl
+            ? '<img src="' + esc(m.dataUrl) + '" alt="' + esc(it.alt || "Visual preview") + '" />'
+            : '<div class="lq-q-thumb-missing">Image missing</div>') +
+          '<div class="lq-q-modal-filemeta">' + esc(metaBits.join(" · ")) + "</div></div>";
+      }
+      html +=
+        '<label class="lq-label" for="lqQAddText' +
+        i +
+        '">' +
+        (isImg ? "Caption (optional)" : "Quote text") +
+        "</label>" +
+        '<textarea id="lqQAddText' +
+        i +
+        '" class="lq-textarea lq-q-modal-text" data-lq-qfield="text" data-lq-qidx="' +
+        i +
+        '" maxlength="' +
+        maxText +
+        '"' +
+        (isImg ? ' placeholder="Add a caption, or leave empty for an image-only post"' : "") +
+        ">" +
+        esc(it.text || "") +
+        "</textarea>" +
+        '<div class="lq-q-countrow"><span class="lq-q-dup-hint" data-lq-qduphint="' +
+        i +
+        '"' +
+        (isQueueModalDup(it) ? "" : " hidden") +
+        ">Already in queue — will be skipped</span>" +
+        '<span class="lq-q-char" data-lq-qcount="' +
+        i +
+        '">' +
+        String(it.text || "").length +
+        "/" +
+        maxText +
+        "</span></div>";
+      if (isImg) {
+        html +=
+          '<label class="lq-label" for="lqQAddAlt' +
+          i +
+          '">Alt text (optional, for accessibility)</label>' +
+          '<textarea id="lqQAddAlt' +
+          i +
+          '" class="lq-textarea lq-q-modal-alt" data-lq-qfield="alt" data-lq-qidx="' +
+          i +
+          '" maxlength="' +
+          maxAlt +
+          '" placeholder="Describe the visual for people using screen readers">' +
+          esc(it.alt || "") +
+          "</textarea>" +
+          '<div class="lq-q-countrow"><span></span><span class="lq-q-char" data-lq-qcount-alt="' +
+          i +
+          '">' +
+          String(it.alt || "").length +
+          "/" +
+          maxAlt +
+          "</span></div>";
+      }
+      html += "</div>";
+    });
+    html += "</div>";
+    html +=
+      '<div class="lq-q-timing"><span class="lq-label">Publishing</span>' +
+      '<div class="lq-q-timing-grid">' +
+      '<label class="lq-q-timing-opt active"><input type="radio" name="lqQueueTiming" value="auto" checked /><span><strong>Automatic</strong><small>Next available slot in the existing schedule</small></span></label>' +
+      '<label class="lq-q-timing-opt"><input type="radio" name="lqQueueTiming" value="now" /><span><strong>Post now</strong><small>Trigger the existing bot right after adding</small></span></label>' +
+      '<label class="lq-q-timing-opt"><input type="radio" name="lqQueueTiming" value="schedule" /><span><strong>Schedule</strong><small>Pick a date and time</small></span></label>' +
+      "</div>" +
+      '<div class="lq-q-schedule-row" id="lqQueueAddScheduleRow" hidden><label class="lq-label" for="lqQueueAddWhen">Publish at (your local time)</label><input type="datetime-local" id="lqQueueAddWhen" class="lq-input" value="' +
+      esc(defaultScheduleValue()) +
+      '" /></div>' +
+      '<div class="lq-note" id="lqQueueAddTimingNote"></div></div>';
+    body.innerHTML = html;
+    updateAddTimingUi();
+    renderAddError();
+  }
+
+  function openQueueAddModal(items, mode) {
+    ensureQueueDom();
+    const q = state.queue;
+    q.modalItems = (items || [])
+      .filter((it) => it && typeof it === "object")
+      .map((it) => Object.assign({}, it, { media: it.media ? Object.assign({}, it.media) : null }));
+    if (!q.modalItems.length) {
+      toast("Select at least one quote first");
+      return;
+    }
+    q.modalMode = mode || "selection";
+    q.modalError = "";
+    q.addBusy = false;
+    renderQueueAddModal();
+    updateAddConfirmButton();
+    openQueueOverlay($("lqQueueAddModal"));
+    const body = $("lqQueueAddBody");
+    if (body) {
+      const first = body.querySelector("[data-lq-qfield='text']");
+      if (first) {
+        try {
+          first.focus();
+          first.setSelectionRange(first.value.length, first.value.length);
+        } catch (_) {}
+      }
+    }
+    q.modalItems.forEach((it) => {
+      if (it.kind === "image" && it.media && it.media.dataUrl && !it.media.sha256) {
+        sha256DataUrl(it.media.dataUrl)
+          .then((sha) => {
+            if (!sha || !it.media) return;
+            it.media.sha256 = sha;
+            const modal = $("lqQueueAddModal");
+            if (!modal || modal.hidden) return;
+            const idx = q.modalItems.indexOf(it);
+            if (idx < 0) return;
+            const hint = modal.querySelector('[data-lq-qduphint="' + idx + '"]');
+            if (hint) hint.hidden = !isQueueModalDup(it);
+          })
+          .catch(() => {});
+      }
+    });
+  }
+
+  function openQueueAddFromSelection() {
+    const items = Array.from(state.queue.selection.values());
+    if (!items.length) {
+      toast("Select at least one quote first");
+      return;
+    }
+    openQueueAddModal(
+      items.map((it) => Object.assign({}, it, { media: null })),
+      "selection"
+    );
+  }
+
+  async function submitQueueAdd() {
+    const q = state.queue;
+    if (q.addBusy) return;
+    ensureQueueDom();
+    if (!q.modalItems.length) return;
+    const modal = $("lqQueueAddModal");
+    if (modal) {
+      modal.querySelectorAll("[data-lq-qfield]").forEach((f) => {
+        const idx = Number(f.dataset.lqQidx);
+        const it = q.modalItems[idx];
+        if (!it) return;
+        if (f.dataset.lqQfield === "text") it.text = f.value;
+        else if (f.dataset.lqQfield === "alt") it.alt = f.value;
+      });
+    }
+    const lim = queueLimits();
+    const maxText = lim.maxTextLength || 300;
+    const maxAlt = lim.maxAltLength || 1000;
+    const maxBytes = lim.maxImageBytes || 950000;
+    const items = q.modalItems;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      const isImg = it.kind === "image";
+      const text = String(it.text == null ? "" : it.text)
+        .replace(/\r\n/g, "\n")
+        .trim();
+      if (!isImg && !text) {
+        q.modalError = "Quote " + (i + 1) + " is empty. Add text or remove it from this batch.";
+        renderAddError();
+        return;
+      }
+      if (text.length > maxText) {
+        q.modalError = "Quote " + (i + 1) + " is " + text.length + " characters — the Bluesky limit is " + maxText + ".";
+        renderAddError();
+        return;
+      }
+      if (isImg) {
+        if (!it.media || !it.media.dataUrl) {
+          q.modalError = "The visual image is missing. Re-export the design and try again.";
+          renderAddError();
+          return;
+        }
+        if (it.media.bytes && it.media.bytes > maxBytes) {
+          q.modalError = "The image is too large for Bluesky (max " + Math.round(maxBytes / 1000) + " KB).";
+          renderAddError();
+          return;
+        }
+        const alt = String(it.alt == null ? "" : it.alt)
+          .replace(/\s+/g, " ")
+          .trim();
+        if (alt.length > maxAlt) {
+          q.modalError = "Alt text is too long (max " + maxAlt + " characters).";
+          renderAddError();
+          return;
+        }
+        it.alt = alt;
+      } else {
+        it.alt = "";
+      }
+      it.text = text;
+    }
+    const timing = queueSelectedTiming("lqQueueTiming");
+    let scheduledAt = null;
+    if (timing === "schedule") {
+      const whenEl = $("lqQueueAddWhen");
+      const parsed = parseScheduleInput(whenEl ? whenEl.value : "");
+      if (parsed.error) {
+        q.modalError = parsed.error;
+        renderAddError();
+        return;
+      }
+      scheduledAt = parsed.iso;
+    }
+    q.modalError = "";
+    renderAddError();
+    q.addBusy = true;
+    updateAddConfirmButton();
+    const results = [];
+    const failed = [];
+    let added = 0;
+    let duplicates = 0;
+    for (const it of items) {
+      const isImg = it.kind === "image";
+      const alreadyQueued = isQueueModalDup(it) || (!isImg && queueActiveTextExists(it.text));
+      if (alreadyQueued) {
+        duplicates++;
+        results.push({ item: it, duplicate: true });
+        continue;
+      }
+      const payload = {
+        action: "add",
+        item: {
+          kind: isImg ? "image" : "text",
+          text: it.text,
+          alt: isImg ? it.alt || "" : "",
+          source: it.source || "create",
+          sourceLabel: it.sourceLabel || queueSourceLabel(it.source),
+          scheduledAt: scheduledAt || null,
+        },
+      };
+      if (isImg) {
+        payload.item.media = {
+          dataUrl: it.media.dataUrl,
+          mime: it.media.mime || "image/jpeg",
+          width: it.media.width || 0,
+          height: it.media.height || 0,
+        };
+      }
+      try {
+        const data = await queueApi(payload);
+        if (data.item) upsertQueueItem(data.item);
+        if (data.duplicate) {
+          duplicates++;
+          results.push({ item: it, duplicate: true, saved: data.item || null });
+        } else {
+          added++;
+          results.push({ item: it, duplicate: false, saved: data.item || null });
+        }
+      } catch (err) {
+        failed.push({ item: it, error: (err && err.message) || "Failed to add this item." });
+      }
+    }
+    q.addBusy = false;
+    if (q.modalMode === "selection") {
+      results.forEach((r) => {
+        if (r.item && r.item.key) q.selection.delete(r.item.key);
+      });
+    }
+    q.modalItems = failed.map((f) => f.item);
+    renderQueue();
+    syncQueueSelectionUi();
+    if (failed.length) {
+      const prefix = added || duplicates ? added + " added, " + duplicates + " skipped. " : "";
+      q.modalError = prefix + failed.length + " could not be added: " + failed[0].error;
+      if (q.modalItems.length) {
+        renderQueueAddModal();
+        updateAddConfirmButton();
+      } else {
+        closeQueueOverlay($("lqQueueAddModal"));
+      }
+    } else {
+      closeQueueOverlay($("lqQueueAddModal"));
+      updateAddConfirmButton();
+    }
+    if (added > 0 || duplicates > 0 || failed.length) {
+      let msg = added > 0 ? added + (added === 1 ? " item added to the Bluesky Queue" : " items added to the Bluesky Queue") : "";
+      if (duplicates > 0) msg += (msg ? " · " : "") + duplicates + " already queued";
+      if (failed.length) msg += (msg ? " · " : "") + failed.length + " failed";
+      toast(msg);
+    }
+    if (timing === "now" && added > 0) {
+      try {
+        const trig = await triggerQueuePublish();
+        toast(
+          trig && trig.message
+            ? "Posting triggered: " + trig.message
+            : "Posting triggered — your post will publish in the next run"
+        );
+        setTimeout(() => {
+          if (state.view === "queue") refreshQueue({ silent: true });
+        }, 5000);
+      } catch (err) {
+        toast("Added to queue, but the immediate trigger failed: " + ((err && err.message) || "the scheduler will still publish it."));
+      }
+    } else if (timing === "schedule" && added > 0) {
+      toast("Scheduled for " + formatQueueTime(scheduledAt));
+    }
+  }
+
+  function updateEditTimingUi() {
+    const mode = queueSelectedTiming("lqQueueEditTiming");
+    const row = $("lqQueueEditScheduleRow");
+    if (row) row.hidden = mode !== "schedule";
+    document.querySelectorAll("#lqQueueEditModal .lq-q-timing-opt").forEach((l) => {
+      const r = l.querySelector("input");
+      l.classList.toggle("active", Boolean(r && r.checked));
+    });
+  }
+
+  function renderEditError() {
+    const el = $("lqQueueEditError");
+    if (!el) return;
+    el.textContent = state.queue.editError || "";
+    el.hidden = !state.queue.editError;
+  }
+
+  function renderQueueEditModal() {
+    const q = state.queue;
+    ensureQueueDom();
+    const it = q.items.find((x) => x.id === q.editId);
+    const body = $("lqQueueEditBody");
+    if (!it || !body) return;
+    const lim = queueLimits();
+    const maxText = lim.maxTextLength || 300;
+    const maxAlt = lim.maxAltLength || 1000;
+    const isImg = it.kind === "image";
+    const scheduled = Boolean(it.scheduledAt);
+    const title = $("lqQueueEditTitle");
+    if (title) title.textContent = isImg ? "Edit queued visual" : "Edit queued post";
+    let html =
+      '<div class="lq-queue-meta"><span class="lq-q-pill status ' +
+      esc(it.status) +
+      '">' +
+      esc(QUEUE_STATUS_LABELS[it.status] || it.status) +
+      '</span><span class="lq-q-pill source">' +
+      esc(it.sourceLabel || queueSourceLabel(it.source)) +
+      '</span><span class="lq-q-pill type">' +
+      (isImg ? "Visual" : "Text") +
+      "</span></div>";
+    if (isImg) {
+      const url = queueMediaUrl(it);
+      html +=
+        '<div class="lq-q-modal-preview small">' +
+        (url
+          ? '<img class="lq-q-img" src="' + esc(url) + '" alt="' + esc(it.alt || "Queued visual") + '" />'
+          : '<div class="lq-q-thumb-missing">Image unavailable</div>') +
+        "</div>";
+    }
+    html +=
+      '<label class="lq-label" for="lqQEditText">' +
+      (isImg ? "Caption (optional)" : "Quote text") +
+      "</label>" +
+      '<textarea id="lqQEditText" class="lq-textarea lq-q-modal-text" maxlength="' +
+      maxText +
+      '">' +
+      esc(it.text || "") +
+      '</textarea><div class="lq-q-countrow"><span></span><span class="lq-q-char" id="lqQEditTextCount">' +
+      String(it.text || "").length +
+      "/" +
+      maxText +
+      "</span></div>";
+    if (isImg) {
+      html +=
+        '<label class="lq-label" for="lqQEditAlt">Alt text</label>' +
+        '<textarea id="lqQEditAlt" class="lq-textarea lq-q-modal-alt" maxlength="' +
+        maxAlt +
+        '">' +
+        esc(it.alt || "") +
+        '</textarea><div class="lq-q-countrow"><span></span><span class="lq-q-char" id="lqQEditAltCount">' +
+        String(it.alt || "").length +
+        "/" +
+        maxAlt +
+        "</span></div>";
+    }
+    html +=
+      '<div class="lq-q-timing"><span class="lq-label">Publishing</span>' +
+      '<div class="lq-q-timing-grid two">' +
+      '<label class="lq-q-timing-opt' +
+      (!scheduled ? " active" : "") +
+      '"><input type="radio" name="lqQueueEditTiming" value="auto"' +
+      (!scheduled ? " checked" : "") +
+      ' /><span><strong>Automatic</strong><small>Next available slot</small></span></label>' +
+      '<label class="lq-q-timing-opt' +
+      (scheduled ? " active" : "") +
+      '"><input type="radio" name="lqQueueEditTiming" value="schedule"' +
+      (scheduled ? " checked" : "") +
+      ' /><span><strong>Schedule</strong><small>Pick a date and time</small></span></label>' +
+      "</div>" +
+      '<div class="lq-q-schedule-row" id="lqQueueEditScheduleRow"' +
+      (scheduled ? "" : " hidden") +
+      '><label class="lq-label" for="lqQueueEditWhen">Publish at (your local time)</label><input type="datetime-local" id="lqQueueEditWhen" class="lq-input" value="' +
+      esc(scheduled ? toLocalDatetimeValue(it.scheduledAt) : defaultScheduleValue()) +
+      '" /></div>';
+    if (it.status === "failed") {
+      html +=
+        '<div class="lq-note">This post failed earlier. After saving your changes, press Retry on the queue card to put it back in line.</div>';
+    }
+    html += "</div>";
+    body.innerHTML = html;
+    bindQueueImageFallbacks(body);
+    const ta = $("lqQEditText");
+    if (ta) {
+      ta.addEventListener("input", () => {
+        const c = $("lqQEditTextCount");
+        if (c) c.textContent = ta.value.length + "/" + maxText;
+      });
+    }
+    const alt = $("lqQEditAlt");
+    if (alt) {
+      alt.addEventListener("input", () => {
+        const c = $("lqQEditAltCount");
+        if (c) c.textContent = alt.value.length + "/" + maxAlt;
+      });
+    }
+    body.querySelectorAll('input[name="lqQueueEditTiming"]').forEach((r) => r.addEventListener("change", updateEditTimingUi));
+    updateEditTimingUi();
+    renderEditError();
+  }
+
+  function openQueueEditModal(id) {
+    ensureQueueDom();
+    const it = state.queue.items.find((x) => x.id === id);
+    if (!it) return;
+    if (!canEditQueueItem(it)) {
+      toast(it.status === "posting" ? "This post is publishing right now." : "Published posts can no longer be edited.");
+      return;
+    }
+    state.queue.editId = id;
+    state.queue.editBusy = false;
+    state.queue.editError = "";
+    renderQueueEditModal();
+    openQueueOverlay($("lqQueueEditModal"));
+    const ta = $("lqQEditText");
+    if (ta) {
+      try {
+        ta.focus();
+      } catch (_) {}
+    }
+  }
+
+  async function saveQueueEdit() {
+    const q = state.queue;
+    const id = q.editId;
+    const it = q.items.find((x) => x.id === id);
+    if (!it || q.editBusy) return;
+    const lim = queueLimits();
+    const maxText = lim.maxTextLength || 300;
+    const maxAlt = lim.maxAltLength || 1000;
+    const ta = $("lqQEditText");
+    const altEl = $("lqQEditAlt");
+    const rawText = ta ? ta.value : it.text;
+    const text = String(rawText == null ? "" : rawText)
+      .replace(/\r\n/g, "\n")
+      .trim();
+    if (it.kind === "text" && !text) {
+      q.editError = "Post text cannot be empty.";
+      renderEditError();
+      return;
+    }
+    if (text.length > maxText) {
+      q.editError = "Text is too long (" + text.length + "/" + maxText + " characters).";
+      renderEditError();
+      return;
+    }
+    const mode = queueSelectedTiming("lqQueueEditTiming");
+    let scheduledAt = null;
+    if (mode === "schedule") {
+      const whenEl = $("lqQueueEditWhen");
+      const parsed = parseScheduleInput(whenEl ? whenEl.value : "");
+      if (parsed.error) {
+        q.editError = parsed.error;
+        renderEditError();
+        return;
+      }
+      scheduledAt = parsed.iso;
+    }
+    const patch = { text, scheduledAt };
+    if (it.kind === "image" && altEl) {
+      const alt = String(altEl.value || "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (alt.length > maxAlt) {
+        q.editError = "Alt text is too long (max " + maxAlt + " characters).";
+        renderEditError();
+        return;
+      }
+      patch.alt = alt;
+    }
+    q.editError = "";
+    renderEditError();
+    q.editBusy = true;
+    const btn = $("lqQueueEditSave");
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="lq-spinner"></span> Saving…';
+    }
+    try {
+      const data = await queueApi({ action: "update", id, patch });
+      if (data.item) upsertQueueItem(data.item);
+      q.editBusy = false;
+      q.editId = null;
+      closeQueueOverlay($("lqQueueEditModal"));
+      toast("Queued post updated");
+      syncQueueSelectionUi();
+      renderQueue();
+    } catch (err) {
+      q.editBusy = false;
+      q.editError = (err && err.message) || "Could not update this post.";
+      renderEditError();
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Save changes";
+      }
+    }
+  }
+
+  /* ------------------------------ Bluesky Queue: Designer export ------------------------------ */
+  function loadImageEl(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Could not load the background image for export."));
+      img.src = dataUrl;
+    });
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve) => {
+      if (canvas && canvas.toBlob) canvas.toBlob((b) => resolve(b || null), type, quality);
+      else resolve(null);
+    });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read the exported image."));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function encodeDesignForBluesky(st, imgEl) {
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready.catch(() => {});
+    } catch (_) {}
+    const limit = queueLimits().maxImageBytes || 950000;
+    const maxBytes = Math.max(120000, limit - 15000);
+    let canvas = document.createElement("canvas");
+    paintDesignCanvas(canvas, st, imgEl);
+    const qualities = [0.92, 0.86, 0.8, 0.72, 0.64, 0.56, 0.48, 0.4, 0.32];
+    for (let round = 0; round < 5; round++) {
+      for (const q of qualities) {
+        const blob = await canvasToBlob(canvas, "image/jpeg", q);
+        if (!blob) continue;
+        if (blob.size <= maxBytes) {
+          const dataUrl = await blobToDataUrl(blob);
+          return {
+            dataUrl,
+            mime: "image/jpeg",
+            width: canvas.width,
+            height: canvas.height,
+            bytes: blob.size,
+          };
+        }
+      }
+      if (Math.min(canvas.width, canvas.height) <= 480) break;
+      const next = document.createElement("canvas");
+      next.width = Math.max(1, Math.round(canvas.width * 0.82));
+      next.height = Math.max(1, Math.round(canvas.height * 0.82));
+      const ctx = next.getContext("2d");
+      ctx.fillStyle = "#0b0d12";
+      ctx.fillRect(0, 0, next.width, next.height);
+      ctx.drawImage(canvas, 0, 0, next.width, next.height);
+      canvas = next;
+    }
+    throw new Error("Could not compress the image below 950 KB for Bluesky. Simplify the design or use a smaller source image.");
+  }
+
+  async function queueCurrentDesign() {
+    const q = state.queue;
+    if (q.designBusy) return;
+    const st = state.design.state;
+    if (!st) return;
+    const quote = String(st.quote || "").trim();
+    if (!quote) {
+      toast("Add a quote before adding this design to the queue");
+      return;
+    }
+    const btn = $("lqDesignQueue");
+    const orig = btn ? btn.innerHTML : "";
+    q.designBusy = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span class="lq-spinner"></span> Preparing…';
+    }
+    try {
+      drawDesign();
+      let imgEl = state.design.img;
+      if (st.bgType === "image" && st.bgImage && !imgEl) imgEl = await loadImageEl(st.bgImage);
+      const media = await encodeDesignForBluesky(st, imgEl);
+      const lim = queueLimits();
+      openQueueAddModal(
+        [
+          {
+            key: "image:" + Date.now().toString(36),
+            kind: "image",
+            text: quote.slice(0, lim.maxTextLength || 300),
+            alt: quote.replace(/\s+/g, " ").slice(0, lim.maxAltLength || 1000),
+            source: "designer",
+            sourceLabel: "Designer Studio",
+            media,
+          },
+        ],
+        "designer"
+      );
+    } catch (err) {
+      toast((err && err.message) || "Could not prepare this design for Bluesky.");
+    } finally {
+      q.designBusy = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = orig || "＋ Add to Bluesky Queue";
+      }
+    }
+  }
+
+  async function queueSavedDesign(id, btn) {
+    const q = state.queue;
+    if (q.designBusy) return;
+    const entry = readLS(LS.designs, []).find((d) => d.id === id);
+    if (!entry || !entry.state) {
+      toast("Saved design not found");
+      return;
+    }
+    const st = Object.assign(defaultDesign(), entry.state);
+    const quote = String(st.quote || "").trim();
+    if (!quote) {
+      toast("This saved design has no quote text");
+      return;
+    }
+    const orig = btn ? btn.textContent : "Add to Queue";
+    q.designBusy = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Preparing…";
+    }
+    try {
+      let imgEl = null;
+      if (st.bgType === "image" && st.bgImage) {
+        try {
+          imgEl = await loadImageEl(st.bgImage);
+        } catch (_) {
+          imgEl = null;
+        }
+      }
+      const media = await encodeDesignForBluesky(st, imgEl);
+      const lim = queueLimits();
+      openQueueAddModal(
+        [
+          {
+            key: "image:" + Date.now().toString(36),
+            kind: "image",
+            text: quote.slice(0, lim.maxTextLength || 300),
+            alt: quote.replace(/\s+/g, " ").slice(0, lim.maxAltLength || 1000),
+            source: "designer",
+            sourceLabel: "Designer Studio",
+            media,
+          },
+        ],
+        "designer"
+      );
+    } catch (err) {
+      toast((err && err.message) || "Could not prepare this design for Bluesky.");
+    } finally {
+      q.designBusy = false;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = orig || "Add to Queue";
+      }
+    }
+  }
+
+  function handleQueueViewClick(btn) {
+    const act = btn.dataset.lqQact;
+    if (act === "filter") {
+      state.queue.filter = btn.dataset.lqQfilter || "all";
+      renderQueue();
+    } else if (act === "refresh") {
+      refreshQueue();
+    } else if (act === "preview") {
+      openQueueLightbox(btn.dataset.lqQid);
+    } else if (act === "edit") {
+      openQueueEditModal(btn.dataset.lqQid);
+    } else if (act === "retry") {
+      queueRetryItem(btn.dataset.lqQid);
+    } else if (act === "remove") {
+      queueRemoveItem(btn.dataset.lqQid);
+    }
+  }
+
+  function setupQueue() {
+    ensureQueueDom();
+    const barAdd = $("lqQueueBarAdd");
+    if (barAdd) barAdd.addEventListener("click", openQueueAddFromSelection);
+    const barClear = $("lqQueueBarClear");
+    if (barClear) {
+      barClear.addEventListener("click", () => {
+        state.queue.selection.clear();
+        syncQueueSelectionUi();
+        toast("Selection cleared");
+      });
+    }
+    const addConfirm = $("lqQueueAddConfirm");
+    if (addConfirm) addConfirm.addEventListener("click", submitQueueAdd);
+    const addBody = $("lqQueueAddBody");
+    if (addBody) {
+      addBody.addEventListener("input", (e) => {
+        const f = e.target.closest("[data-lq-qfield]");
+        if (!f) return;
+        const idx = Number(f.dataset.lqQidx);
+        const it = state.queue.modalItems[idx];
+        if (!it) return;
+        if (f.dataset.lqQfield === "text") {
+          it.text = f.value;
+          const c = addBody.querySelector('[data-lq-qcount="' + idx + '"]');
+          if (c) c.textContent = f.value.length + "/" + (queueLimits().maxTextLength || 300);
+          const hint = addBody.querySelector('[data-lq-qduphint="' + idx + '"]');
+          if (hint) hint.hidden = !isQueueModalDup(it);
+        } else if (f.dataset.lqQfield === "alt") {
+          it.alt = f.value;
+          const c = addBody.querySelector('[data-lq-qcount-alt="' + idx + '"]');
+          if (c) c.textContent = f.value.length + "/" + (queueLimits().maxAltLength || 1000);
+        }
+      });
+      addBody.addEventListener("change", (e) => {
+        if (e.target && e.target.name === "lqQueueTiming") {
+          updateAddTimingUi();
+          updateAddConfirmButton();
+        }
+      });
+      addBody.addEventListener("click", (e) => {
+        const rm = e.target.closest("[data-lq-qmodal-remove]");
+        if (!rm || state.queue.addBusy) return;
+        const idx = Number(rm.dataset.lqQmodalRemove);
+        const removed = state.queue.modalItems.splice(idx, 1)[0];
+        if (removed && removed.key && state.queue.modalMode === "selection") state.queue.selection.delete(removed.key);
+        if (!state.queue.modalItems.length) {
+          state.queue.modalError = "";
+          closeQueueOverlay($("lqQueueAddModal"));
+          syncQueueSelectionUi();
+          renderQueue();
+          return;
+        }
+        state.queue.modalError = "";
+        renderQueueAddModal();
+        updateAddConfirmButton();
+        syncQueueSelectionUi();
+      });
+    }
+    const editSave = $("lqQueueEditSave");
+    if (editSave) editSave.addEventListener("click", saveQueueEdit);
+    const editBody = $("lqQueueEditBody");
+    if (editBody) {
+      editBody.addEventListener("change", (e) => {
+        if (e.target && e.target.name === "lqQueueEditTiming") updateEditTimingUi();
+      });
+      editBody.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          saveQueueEdit();
+        }
+      });
+    }
+    const confirmOk = $("lqQueueConfirmOk");
+    if (confirmOk) confirmOk.addEventListener("click", () => resolveQueueConfirm(true));
+    const refreshBtn = $("lqQueueRefresh");
+    if (refreshBtn) refreshBtn.addEventListener("click", () => refreshQueue());
+    if (els.viewRoot) {
+      els.viewRoot.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-lq-qact]");
+        if (b) handleQueueViewClick(b);
+      });
+    }
+    document.addEventListener("click", (e) => {
+      const closer = e.target.closest("[data-lq-qclose]");
+      if (!closer) return;
+      const overlay = closer.closest(".lq-overlay");
+      if (!overlay) return;
+      if (overlay.id === "lqQueueConfirmModal") {
+        resolveQueueConfirm(false);
+        return;
+      }
+      if (overlay.id === "lqQueueAddModal" && state.queue.addBusy) return;
+      closeQueueOverlay(overlay);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !queueOverlayStack.length) return;
+      const top = queueOverlayStack[queueOverlayStack.length - 1];
+      if (top.id === "lqQueueConfirmModal") {
+        e.preventDefault();
+        resolveQueueConfirm(false);
+        return;
+      }
+      if (top.id === "lqQueueAddModal" && state.queue.addBusy) return;
+      e.preventDefault();
+      closeQueueOverlay(top);
+    });
+    onViewHooks.queue = () => {
+      renderQueue();
+      refreshQueue({ silent: state.queue.loaded });
+    };
+    refreshQueue({ silent: true });
+  }
+
   /* ------------------------------ Shared action delegation ------------------------------ */
   function findSlot(btn) {
     const card = btn.closest(".lq-quote-card, .lq-variation, .lq-msg");
@@ -1528,7 +3232,16 @@
       if (!btn) return;
       const act = btn.dataset.lqAct;
       const text = btn.dataset.lqText || "";
-      if (act === "copy") {
+      if (act === "queue-toggle") {
+        const qel = btn.closest("[data-lq-qkey]");
+        if (qel) queueToggleFromEl(qel);
+      } else if (act === "queue-add") {
+        const qel = btn.closest("[data-lq-qkey]");
+        if (qel) {
+          queueSelectFromEl(qel);
+          openQueueAddFromSelection();
+        }
+      } else if (act === "copy") {
         copy(text, btn);
       } else if (act === "draft") {
         const item = DRAFTS.add(text, { personality: btn.dataset.lqPersonaMeta || state.create.personality || "studio" });
@@ -1541,9 +3254,11 @@
         setView("designer");
       } else if (act === "transform") {
         const slot = findSlot(btn);
-        transformInto(btn, btn.dataset.lqOp || "refine", text, slot, state.chat.personality || "", state.chat.moods);
+        const srcEl = btn.closest("[data-lq-source]");
+        const src = srcEl && srcEl.dataset.lqSource === "ai-studio" ? "ai-studio" : "create";
+        transformInto(btn, btn.dataset.lqOp || "refine", text, slot, state.chat.personality || "", state.chat.moods, src);
       } else if (act === "regen-variation") {
-        transformInto(btn, "remix", text, findSlot(btn), state.chat.personality || "", state.chat.moods);
+        transformInto(btn, "remix", text, findSlot(btn), state.chat.personality || "", state.chat.moods, "ai-studio");
       } else if (act === "draft-delete") {
         DRAFTS.remove(btn.dataset.lqId);
         renderHome();
@@ -1582,7 +3297,7 @@
       const textEl = variation ? variation.querySelector(".lq-variation-text") : null;
       const slot = variation ? variation.querySelector(".lq-transform-slot") : null;
       sel.value = "";
-      if (textEl) transformInto(null, "tone", textEl.textContent, slot, persona, state.chat.moods);
+      if (textEl) transformInto(null, "tone", textEl.textContent, slot, persona, state.chat.moods, "ai-studio");
     });
   }
 
@@ -1660,9 +3375,7 @@
     writeLS(LS.designCurrent, { ...designSnapshot(st), bgImage: st.bgImage && String(st.bgImage).length < 900000 ? st.bgImage : null });
   }
 
-  function drawDesign() {
-    const canvas = $("lqDesignCanvas");
-    const st = state.design.state;
+  function paintDesignCanvas(canvas, st, imgEl) {
     if (!canvas || !st) return;
     if (canvas.width !== st.w) canvas.width = st.w;
     if (canvas.height !== st.h) canvas.height = st.h;
@@ -1675,8 +3388,8 @@
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
-    if (st.bgType === "image" && state.design.img) {
-      const img = state.design.img;
+    if (st.bgType === "image" && imgEl) {
+      const img = imgEl;
       const iw = img.naturalWidth || img.width;
       const ih = img.naturalHeight || img.height;
       const ratio = Math.max(W / iw, H / ih);
@@ -1762,6 +3475,13 @@
       ctx.globalAlpha = 1;
     }
     ctx.restore();
+  }
+
+  function drawDesign() {
+    const canvas = $("lqDesignCanvas");
+    const st = state.design.state;
+    if (!canvas || !st) return;
+    paintDesignCanvas(canvas, st, state.design.img);
   }
 
   function updateDesignHistoryButtons() {
@@ -1869,7 +3589,9 @@
           esc(new Date(d.createdAt).toLocaleDateString()) +
           '</span><span class="lq-actions"><button type="button" class="lq-btn lq-btn-sm" data-lq-design-load="' +
           d.id +
-          '">Load</button><button type="button" class="lq-btn lq-btn-sm lq-btn-danger" data-lq-design-delete="' +
+          '">Load</button><button type="button" class="lq-btn lq-btn-sm lq-btn-queue" data-lq-design-queue="' +
+          d.id +
+          '" title="Add this saved design to the Bluesky Queue">Add to Queue</button><button type="button" class="lq-btn lq-btn-sm lq-btn-danger" data-lq-design-delete="' +
           d.id +
           '">Delete</button></span></div>'
       )
@@ -2219,6 +3941,8 @@
     if (redoBtn) redoBtn.addEventListener("click", designerRedo);
     const exportBtn = $("lqDesignExport");
     if (exportBtn) exportBtn.addEventListener("click", exportDesign);
+    const queueBtn = $("lqDesignQueue");
+    if (queueBtn) queueBtn.addEventListener("click", queueCurrentDesign);
 
     const saveBtn = $("lqDesignSave");
     if (saveBtn) {
@@ -2242,9 +3966,12 @@
     const designsList = $("lqDesignsList");
     if (designsList) {
       designsList.addEventListener("click", (e) => {
+        const queueBtn = e.target.closest("[data-lq-design-queue]");
         const loadBtn = e.target.closest("[data-lq-design-load]");
         const delBtn = e.target.closest("[data-lq-design-delete]");
-        if (loadBtn) {
+        if (queueBtn) {
+          queueSavedDesign(queueBtn.dataset.lqDesignQueue, queueBtn);
+        } else if (loadBtn) {
           const item = readLS(LS.designs, []).find((d) => d.id === loadBtn.dataset.lqDesignLoad);
           if (!item) return;
           const before = designSnapshot(state.design.state);
@@ -4746,6 +6473,7 @@
     setupAnalytics();
     setupArchive();
     setupSettings();
+    setupQueue();
     renderHome();
 
     const hv = (location.hash || "").replace(/^#\/?/, "");
