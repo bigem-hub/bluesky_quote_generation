@@ -1,0 +1,25 @@
+{
+  "id": "q_my07bwjq_c559a2bf06",
+  "kind": "image",
+  "text": "Maybe this is how it's meant to be.",
+  "alt": "surviving late capitalism entirely on iced coffee, shared trauma, and immaculate vibes.",
+  "source": "designer",
+  "sourceLabel": "Designer Studio",
+  "scheduledAt": null,
+  "status": "pending",
+  "createdAt": "2026-12-23T14:02:01.800Z",
+  "updatedAt": "2026-12-23T14:02:01.800Z",
+  "publishedAt": null,
+  "uri": "",
+  "error": "",
+  "attempts": 0,
+  "dedupeKey": "d724dda1ccd144d8c3dd6494e2c49a083049d552ac1495b8939659e70583d476",
+  "media": {
+    "path": "queue_media/q_my07bwjq_c559a2bf06.jpg",
+    "mime": "image/jpeg",
+    "size": 31669,
+    "sha256": "5de18c2b7b9faa4a943e16094f3186717c25213791ae56207b881c20de52c982",
+    "width": 1080,
+    "height": 1080
+  }
+}
