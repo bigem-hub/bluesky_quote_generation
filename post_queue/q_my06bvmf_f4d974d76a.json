@@ -6,13 +6,13 @@
   "source": "ai-studio",
   "sourceLabel": "AI Studio",
   "scheduledAt": null,
-  "status": "pending",
+  "status": "published",
   "createdAt": "2026-12-23T13:34:00.994Z",
-  "updatedAt": "2026-12-23T13:34:00.994Z",
-  "publishedAt": null,
-  "uri": "",
+  "updatedAt": "2026-12-23T13:44:55.084294Z",
+  "publishedAt": "2026-12-23T13:44:55.084247Z",
+  "uri": "at://did:plc:ra4q455zjvajfrdhhx4jebmu/app.bsky.feed.post/3n5dp7wd74e2q",
   "error": "",
-  "attempts": 0,
+  "attempts": 1,
   "dedupeKey": "9990fef406e8ef0558fc6af59b9efb0de770ef727bc37c73926bf1d6f97f00da",
   "media": null
 }
