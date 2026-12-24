@@ -9,73 +9,75 @@
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #08090c;
-      --surface: rgba(255, 255, 255, 0.03);
-      --border: rgba(255, 255, 255, 0.08);
-      --text: #f3f4f6;
-      --muted: #8b909a;
-      --dim: #525762;
-      --accent: #e5e7eb;
-      --ring-track: rgba(255, 255, 255, 0.07);
-      --live: #6ee7b7;
+      --bg: #0c0b10;
+      --surface: rgba(244, 236, 224, 0.04);
+      --border: rgba(236, 226, 214, 0.11);
+      --text: #efe9df;
+      --muted: #ada5b3;
+      --dim: #8a8290;
+      --accent: #d9b878;
+      --ring-track: rgba(217, 184, 120, 0.14);
+      --live: #b6a1e3;
     }
 
     body[data-ui-theme="paper"] {
-      --bg: #f5f2eb;
-      --surface: rgba(24, 24, 27, 0.035);
-      --border: rgba(24, 24, 27, 0.12);
-      --text: #18181b;
-      --muted: #52525b;
-      --dim: #71717a;
-      --accent: #18181b;
-      --ring-track: rgba(24, 24, 27, 0.12);
-      --live: #059669;
+      --bg: #f2ede3;
+      --surface: rgba(43, 36, 28, 0.035);
+      --border: rgba(43, 36, 28, 0.13);
+      --text: #26221c;
+      --muted: #5f584e;
+      --dim: #70675a;
+      --accent: #2b2620;
+      --ring-track: rgba(43, 36, 28, 0.12);
+      --live: #8a4f35;
       background-image:
-        radial-gradient(600px circle at 50% 0%, rgba(217, 119, 6, 0.06), transparent 60%);
+        radial-gradient(720px circle at 50% -10%, rgba(138, 79, 53, 0.1), transparent 62%),
+        radial-gradient(520px circle at 85% 105%, rgba(43, 36, 28, 0.05), transparent 60%);
     }
 
     body[data-ui-theme="ocean"] {
-      --bg: #060b14;
-      --surface: rgba(148, 197, 255, 0.04);
-      --border: rgba(148, 197, 255, 0.12);
-      --text: #eef6ff;
-      --muted: #8ea6c4;
-      --dim: #556b87;
-      --accent: #93c5fd;
-      --ring-track: rgba(147, 197, 253, 0.12);
-      --live: #38bdf8;
+      --bg: #0b1417;
+      --surface: rgba(200, 220, 214, 0.038);
+      --border: rgba(196, 220, 214, 0.11);
+      --text: #e7eeea;
+      --muted: #9eb0a9;
+      --dim: #718580;
+      --accent: #d6b98c;
+      --ring-track: rgba(143, 191, 181, 0.14);
+      --live: #8fbfb5;
       background-image:
-        radial-gradient(600px circle at 50% 0%, rgba(56, 189, 248, 0.09), transparent 60%);
+        radial-gradient(760px circle at 50% -10%, rgba(143, 191, 181, 0.1), transparent 62%),
+        radial-gradient(520px circle at 10% 108%, rgba(214, 185, 140, 0.06), transparent 60%);
     }
 
     body[data-ui-theme="sunset"] {
-      --bg: #120a0f;
-      --surface: rgba(255, 176, 122, 0.045);
-      --border: rgba(255, 176, 122, 0.16);
-      --text: #fff1e6;
-      --muted: #c79b8b;
-      --dim: #7d5c55;
-      --accent: #fb923c;
-      --ring-track: rgba(251, 146, 60, 0.14);
-      --live: #fb7185;
+      --bg: #1a1215;
+      --surface: rgba(243, 223, 205, 0.045);
+      --border: rgba(240, 215, 195, 0.13);
+      --text: #f2e7db;
+      --muted: #bda89f;
+      --dim: #96837d;
+      --accent: #d8a274;
+      --ring-track: rgba(216, 162, 116, 0.14);
+      --live: #d19a8d;
       background-image:
-        radial-gradient(700px circle at 50% 0%, rgba(251, 113, 133, 0.14), transparent 62%),
-        radial-gradient(500px circle at 50% 100%, rgba(251, 146, 60, 0.08), transparent 60%);
+        radial-gradient(740px circle at 50% -10%, rgba(209, 154, 141, 0.11), transparent 62%),
+        radial-gradient(520px circle at 88% 108%, rgba(216, 162, 116, 0.07), transparent 60%);
     }
 
     body[data-ui-theme="forest"] {
-      --bg: #07110c;
-      --surface: rgba(134, 239, 172, 0.04);
-      --border: rgba(134, 239, 172, 0.13);
-      --text: #ecfdf3;
-      --muted: #86a894;
-      --dim: #4e6b59;
-      --accent: #86efac;
-      --ring-track: rgba(134, 239, 172, 0.13);
-      --live: #34d399;
+      --bg: #10140f;
+      --surface: rgba(222, 226, 205, 0.04);
+      --border: rgba(214, 222, 199, 0.115);
+      --text: #e9e9dc;
+      --muted: #aab09d;
+      --dim: #7a8170;
+      --accent: #c2b17d;
+      --ring-track: rgba(156, 176, 143, 0.14);
+      --live: #9cb08f;
       background-image:
-        radial-gradient(700px circle at 50% 0%, rgba(52, 211, 153, 0.1), transparent 62%),
-        radial-gradient(500px circle at 50% 100%, rgba(16, 185, 129, 0.06), transparent 60%);
+        radial-gradient(760px circle at 50% -10%, rgba(156, 176, 143, 0.1), transparent 62%),
+        radial-gradient(500px circle at 90% 108%, rgba(194, 177, 125, 0.06), transparent 60%);
     }
 
     .theme-swatches {
@@ -99,11 +101,11 @@
       transform: scale(1.18);
     }
 
-    .swatch[data-ui-theme="midnight"] { background: #14171f; }
-    .swatch[data-ui-theme="ocean"] { background: #0c2440; }
-    .swatch[data-ui-theme="paper"] { background: #ebe5d8; }
-    .swatch[data-ui-theme="sunset"] { background: linear-gradient(135deg, #fb923c, #fb7185); }
-    .swatch[data-ui-theme="forest"] { background: linear-gradient(135deg, #34d399, #166534); }
+    .swatch[data-ui-theme="midnight"] { background: linear-gradient(135deg, #17131f 52%, #d9b878); }
+    .swatch[data-ui-theme="ocean"] { background: linear-gradient(135deg, #0f2228 52%, #d6b98c); }
+    .swatch[data-ui-theme="paper"] { background: linear-gradient(135deg, #f2ede3 52%, #8a4f35); }
+    .swatch[data-ui-theme="sunset"] { background: linear-gradient(135deg, #2a1b1e 52%, #d8a274); }
+    .swatch[data-ui-theme="forest"] { background: linear-gradient(135deg, #19201a 52%, #c2b17d); }
 
     .star-btn.saved {
       color: #facc15;
@@ -196,8 +198,8 @@
       height: 7px;
       border-radius: 50%;
       background: var(--live);
-      box-shadow: 0 0 12px rgba(110, 231, 183, 0.55);
-      animation: pulse 2.4s ease-in-out infinite;
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 18%, transparent);
+      animation: pulse 3.6s ease-in-out infinite;
     }
 
     @keyframes pulse {
@@ -460,14 +462,14 @@
     }
 
     .studio-select option {
-      background: #101218;
+      background: var(--bg);
       color: var(--text);
     }
 
     .studio-select:focus,
     .studio-textarea:focus,
     .studio-input:focus {
-      border-color: rgba(255, 255, 255, 0.26);
+      border-color: color-mix(in srgb, var(--live) 55%, transparent);
     }
 
     .studio-textarea {
@@ -566,8 +568,8 @@
     }
 
     .switch input:checked + .slider {
-      background: rgba(110, 231, 183, 0.25);
-      border-color: rgba(110, 231, 183, 0.45);
+      background: color-mix(in srgb, var(--live) 24%, transparent);
+      border-color: color-mix(in srgb, var(--live) 45%, transparent);
     }
 
     .switch input:checked + .slider::before {
@@ -586,7 +588,7 @@
       appearance: none;
       border: none;
       background: var(--text);
-      color: #08090c;
+      color: var(--bg);
       font-family: "Inter", sans-serif;
       font-size: 12px;
       font-weight: 500;
@@ -696,7 +698,7 @@
       appearance: none;
       border: none;
       background: var(--text);
-      color: #08090c;
+      color: var(--bg);
       font-family: "Inter", sans-serif;
       font-size: 13px;
       font-weight: 500;
@@ -886,7 +888,7 @@
 
     .copy-btn.copied {
       color: var(--live);
-      border-color: rgba(110, 231, 183, 0.4);
+      border-color: color-mix(in srgb, var(--live) 42%, transparent);
     }
 
     .history-list {
@@ -1024,7 +1026,7 @@
     .bar-fill {
       height: 100%;
       border-radius: 999px;
-      background: rgba(110, 231, 183, 0.65);
+      background: color-mix(in srgb, var(--live) 65%, transparent);
     }
 
     /* 10 extra utility features */
@@ -1063,7 +1065,7 @@
 
     .pill-active {
       color: var(--live) !important;
-      border-color: rgba(110, 231, 183, 0.45) !important;
+      border-color: color-mix(in srgb, var(--live) 45%, transparent) !important;
     }
 
     .rate-strip {
@@ -1339,7 +1341,7 @@
     }
 
     .ring-wrap.ring-hot .countdown {
-      text-shadow: 0 0 22px rgba(110, 231, 183, 0.35);
+      text-shadow: 0 0 22px color-mix(in srgb, var(--live) 35%, transparent);
     }
 
     @keyframes quotePop {
@@ -1440,7 +1442,7 @@
     .heat-tile.on {
       background: var(--live);
       opacity: 0.85;
-      box-shadow: 0 0 10px rgba(110, 231, 183, 0.25);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--live) 25%, transparent);
     }
 
     .heat-tile.now {
@@ -1598,11 +1600,11 @@
       </div>
       <div class="header-right">
         <div class="theme-swatches" aria-label="Color theme">
-          <button type="button" class="swatch active" data-ui-theme="midnight" title="Midnight"></button>
-          <button type="button" class="swatch" data-ui-theme="ocean" title="Ocean"></button>
-          <button type="button" class="swatch" data-ui-theme="paper" title="Paper"></button>
-          <button type="button" class="swatch" data-ui-theme="sunset" title="Sunset"></button>
-          <button type="button" class="swatch" data-ui-theme="forest" title="Forest"></button>
+          <button type="button" class="swatch active" data-ui-theme="midnight" title="Midnight ink" aria-label="Midnight ink theme"></button>
+          <button type="button" class="swatch" data-ui-theme="ocean" title="Low tide" aria-label="Low tide theme"></button>
+          <button type="button" class="swatch" data-ui-theme="paper" title="Newsprint" aria-label="Newsprint theme"></button>
+          <button type="button" class="swatch" data-ui-theme="sunset" title="Last light" aria-label="Last light theme"></button>
+          <button type="button" class="swatch" data-ui-theme="forest" title="Moss" aria-label="Moss theme"></button>
         </div>
         <button type="button" id="guideBtn" class="lock-btn">Guide</button>
         <button type="button" id="lockBtn" class="lock-btn">Lock</button>
@@ -1965,7 +1967,7 @@
       <div id="guideContent" style="display: flex; flex-direction: column; gap: 10px;">
         <div class="guide-group">
           <div class="guide-group-title">Header</div>
-          <div class="guide-row"><span class="guide-key">Swatches</span><span>Switch page color theme: Midnight (dark), Ocean (blue), Paper (light), Sunset (warm), or Forest (green). Saved automatically.</span></div>
+          <div class="guide-row"><span class="guide-key">Swatches</span><span>Switch page color theme: Midnight ink (violet &amp; brass), Low tide (sea glass &amp; sand), Newsprint (warm light), Last light (dusty rose &amp; amber), or Moss (sage &amp; dry grass). Saved automatically.</span></div>
           <div class="guide-row"><span class="guide-key">Guide</span><span>Open this manual anytime to see what every button does.</span></div>
           <div class="guide-row"><span class="guide-key">Lock</span><span>Sign out of this browser and return to the 6-digit PIN login screen.</span></div>
         </div>
@@ -2022,7 +2024,7 @@
 
         <div class="guide-group">
           <div class="guide-group-title">Fun &amp; Extras</div>
-          <div class="guide-row"><span class="guide-key">Themes</span><span>Five colour themes: Midnight, Ocean, Paper, Sunset, Forest. Press T to cycle them.</span></div>
+          <div class="guide-row"><span class="guide-key">Themes</span><span>Five colour themes: Midnight ink, Low tide, Newsprint, Last light, Moss. Press T to cycle them.</span></div>
           <div class="guide-row"><span class="guide-key">Mood bar</span><span>Top pills show a time-based greeting, your on-time posting streak, and the latest quote's vibe.</span></div>
           <div class="guide-row"><span class="guide-key">Quote Battle</span><span>Pick the stronger line from two random quotes. Votes and wins are saved locally.</span></div>
           <div class="guide-row"><span class="guide-key">Word Cloud</span><span>Most-used words in recent quotes. Tap a word to filter Recent Posts by it.</span></div>
@@ -3324,11 +3326,11 @@
       const ctx = canvas.getContext("2d");
       const ui = document.body.dataset.uiTheme || "midnight";
       const palettes = {
-        paper: { bg: "#f5f2eb", fg: "#18181b", sub: "#52525b", border: "rgba(24,24,27,0.14)" },
-        ocean: { bg: "#060b14", fg: "#eef6ff", sub: "#8ea6c4", border: "rgba(148,197,255,0.16)" },
-        sunset: { bg: "#120a0f", fg: "#fff1e6", sub: "#c79b8b", border: "rgba(255,176,122,0.18)" },
-        forest: { bg: "#07110c", fg: "#ecfdf3", sub: "#86a894", border: "rgba(134,239,172,0.16)" },
-        midnight: { bg: "#08090c", fg: "#f3f4f6", sub: "#8b909a", border: "rgba(255,255,255,0.12)" },
+        paper: { bg: "#f2ede3", fg: "#26221c", sub: "#5f584e", border: "rgba(43,36,28,0.15)" },
+        ocean: { bg: "#0b1417", fg: "#e7eeea", sub: "#9eb0a9", border: "rgba(196,220,214,0.15)" },
+        sunset: { bg: "#1a1215", fg: "#f2e7db", sub: "#bda89f", border: "rgba(240,215,195,0.16)" },
+        forest: { bg: "#10140f", fg: "#e9e9dc", sub: "#aab09d", border: "rgba(214,222,199,0.15)" },
+        midnight: { bg: "#0c0b10", fg: "#efe9df", sub: "#ada5b3", border: "rgba(236,226,214,0.15)" },
       };
       const pal = palettes[ui] || palettes.midnight;
       const bg = pal.bg;
@@ -3728,7 +3730,7 @@
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const colors = ["#6ee7b7", "#93c5fd", "#fca5a5", "#facc15", "#c4b5fd", "#fb7185", "#86efac"];
+      const colors = ["#d9b878", "#b6a1e3", "#d19a8d", "#93adc7", "#c9b46f", "#9cb08f", "#ce9db1"];
       const parts = [];
       for (let i = 0; i < count; i++) {
         parts.push({
@@ -3896,11 +3898,19 @@
       evaluateAchievements(false);
     };
 
+    const UI_THEME_LABELS = {
+      midnight: "Midnight ink",
+      ocean: "Low tide",
+      paper: "Newsprint",
+      sunset: "Last light",
+      forest: "Moss",
+    };
+
     function cycleUiTheme() {
       const current = document.body.dataset.uiTheme || "midnight";
       const next = UI_THEMES_ORDER[(UI_THEMES_ORDER.indexOf(current) + 1) % UI_THEMES_ORDER.length];
       applyUiTheme(next);
-      showToast(`Theme: ${next}`, "palette");
+      showToast(`Theme: ${UI_THEME_LABELS[next] || next}`, "palette");
     }
 
     // --- Quote Battle ---

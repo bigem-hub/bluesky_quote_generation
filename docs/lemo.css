@@ -413,8 +413,8 @@ body.focus-mode .lq-nav {
 }
 
 .lq-select option {
-  background: #101218;
-  color: #f3f4f6;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .lq-field {
@@ -2830,21 +2830,48 @@ body.lq-has-queue-bar .lq-views {
    Shared SVG icons hydrate via [data-lq-icon]; quote emojis stay untouched.
    ========================================================================== */
 :root {
-  --lq-ico-gold: #fbbf24;
-  --lq-ico-gold-deep: #f59e0b;
-  --lq-ico-violet: #a78bfa;
-  --lq-ico-blue: #60a5fa;
-  --lq-ico-on-blue: #06101f;
-  --lq-ico-ink: #0b0d14;
+  --lq-ico-gold: #d9b878;
+  --lq-ico-gold-deep: #bf9a58;
+  --lq-ico-violet: #b6a1e3;
+  --lq-ico-blue: #8fb0cf;
+  --lq-ico-on-blue: #0c0b10;
+  --lq-ico-ink: #0c0b10;
+}
+
+body[data-ui-theme="ocean"] {
+  --lq-ico-gold: #d6b98c;
+  --lq-ico-gold-deep: #b89562;
+  --lq-ico-violet: #b4a9cc;
+  --lq-ico-blue: #8fbfb5;
+  --lq-ico-on-blue: #0b1417;
+  --lq-ico-ink: #0b1417;
+}
+
+body[data-ui-theme="sunset"] {
+  --lq-ico-gold: #d8a274;
+  --lq-ico-gold-deep: #b97f53;
+  --lq-ico-violet: #c4a7bd;
+  --lq-ico-blue: #b4a4b8;
+  --lq-ico-on-blue: #1a1215;
+  --lq-ico-ink: #1a1215;
+}
+
+body[data-ui-theme="forest"] {
+  --lq-ico-gold: #c2b17d;
+  --lq-ico-gold-deep: #a08e5d;
+  --lq-ico-violet: #aab0bb;
+  --lq-ico-blue: #9cb08f;
+  --lq-ico-on-blue: #10140f;
+  --lq-ico-ink: #10140f;
 }
 
 body[data-ui-theme="paper"] {
-  --lq-ico-gold: #b45309;
-  --lq-ico-gold-deep: #92400e;
-  --lq-ico-violet: #6d28d9;
-  --lq-ico-blue: #1d4ed8;
+  --lq-ico-gold: #8a5a2b;
+  --lq-ico-gold-deep: #70441d;
+  --lq-ico-violet: #6b5794;
+  --lq-ico-blue: #3f647f;
   --lq-ico-on-blue: #ffffff;
-  --lq-ico-ink: #1c1917;
+  --lq-ico-ink: #26221c;
 }
 
 [data-lq-icon] {
@@ -3223,4 +3250,267 @@ body[data-ui-theme="paper"] .post-now-btn {
   .badge:hover .badge-icon {
     transform: none !important;
   }
+}
+
+
+/* ==========================================================================
+   Hand-crafted theme pass
+   Warm, slightly muted ink-and-paper palettes, quieter atmosphere, tactile
+   surfaces and print-like grain. Theme IDs and existing behavior are unchanged.
+   ========================================================================== */
+html {
+  background: var(--bg);
+}
+
+body {
+  --lq-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+  background-attachment: fixed;
+}
+
+body[data-ui-theme="paper"] {
+  --lq-shadow: 0 12px 28px rgba(43, 36, 28, 0.09);
+}
+
+/* Static print grain over the whole canvas */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+body[data-ui-theme="paper"]::after {
+  opacity: 0.06;
+  mix-blend-mode: multiply;
+}
+
+/* Atmosphere: quiet fixed washes instead of moving neon aurora blobs */
+.aurora {
+  opacity: 0.9;
+}
+
+.aurora-blob {
+  animation: none;
+  filter: blur(110px);
+  transform: none;
+  opacity: 0.09;
+}
+
+.aurora-blob.b1 { opacity: 0.1; }
+.aurora-blob.b2 { opacity: 0.075; }
+.aurora-blob.b3 { opacity: 0.055; }
+
+body[data-ui-theme="paper"] .aurora {
+  opacity: 0.42;
+  filter: saturate(0.8);
+}
+
+/* Tactile panels + navigation */
+.lq-panel {
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--lq-tint) 70%, transparent), transparent 50%),
+    var(--surface);
+  backdrop-filter: blur(12px) saturate(1.04);
+  -webkit-backdrop-filter: blur(12px) saturate(1.04);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--text) 6%, transparent) inset,
+    var(--lq-shadow);
+}
+
+body[data-ui-theme="paper"] .lq-panel {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 55%),
+    var(--surface);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.72) inset,
+    var(--lq-shadow);
+}
+
+.lq-nav {
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(14px) saturate(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(1.05);
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--text) 5%, transparent) inset,
+    var(--lq-shadow);
+}
+
+.lq-nav-btn {
+  border-radius: 10px;
+}
+
+.lq-nav-btn.active {
+  background: color-mix(in srgb, var(--live) 13%, transparent);
+  border-color: color-mix(in srgb, var(--live) 30%, transparent);
+  box-shadow: none;
+}
+
+body[data-ui-theme="paper"] .lq-nav {
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+
+body[data-ui-theme="paper"] .lq-nav-btn.active {
+  background: color-mix(in srgb, var(--live) 12%, transparent);
+}
+
+/* Typography warmth */
+.lq-view-head h1 {
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.lq-eyebrow {
+  letter-spacing: 0.18em;
+  color: color-mix(in srgb, var(--live) 82%, var(--text));
+}
+
+.lq-eyebrow-ico .lq-icon {
+  filter: none;
+}
+
+.lq-panel-title {
+  letter-spacing: 0.13em;
+}
+
+.lq-panel-title .lq-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--live) 14%, transparent);
+}
+
+.lq-btn {
+  border-radius: 10px;
+}
+
+.lq-btn-primary {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+}
+
+.lq-chip {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lq-tint) 70%, transparent);
+}
+
+.lq-quote-card,
+.lq-variation {
+  background: color-mix(in srgb, var(--lq-tint) 78%, transparent);
+}
+
+.lq-quote-card:hover {
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--bg) 65%, transparent);
+}
+
+.lq-universe-stage {
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--live) 6%, transparent), transparent 66%),
+    linear-gradient(180deg, color-mix(in srgb, var(--lq-tint) 70%, transparent), transparent 62%),
+    var(--surface);
+}
+
+/* Calmer glow accents */
+.copy-btn.copied,
+.lq-chip.active .lq-icon,
+.lq-nav-btn.active .lq-icon,
+.star-btn.saved .lq-icon,
+.fun-pill.is-hot .fun-pill-icon .lq-icon,
+.lq-eyebrow-ico .lq-icon {
+  filter: none;
+}
+
+.ring-wrap.ring-hot .ring-progress {
+  filter: none;
+}
+
+.ring-wrap.ring-hot .countdown {
+  text-shadow: none;
+}
+
+.badge.unlocked .badge-icon {
+  box-shadow: none;
+}
+
+.badge.unlocked {
+  border-color: color-mix(in srgb, var(--live) 55%, var(--border));
+}
+
+/* Paper theme: readable form controls, buttons and status text */
+body[data-ui-theme="paper"] .current-theme-bar,
+body[data-ui-theme="paper"] .mode-tabs,
+body[data-ui-theme="paper"] .studio-select,
+body[data-ui-theme="paper"] .studio-textarea,
+body[data-ui-theme="paper"] .studio-input,
+body[data-ui-theme="paper"] .preset-chip,
+body[data-ui-theme="paper"] .toggle-row,
+body[data-ui-theme="paper"] .actor-item,
+body[data-ui-theme="paper"] .copy-btn,
+body[data-ui-theme="paper"] .history-item,
+body[data-ui-theme="paper"] .preview-box,
+body[data-ui-theme="paper"] .stat-tile,
+body[data-ui-theme="paper"] .roulette-box,
+body[data-ui-theme="paper"] .guide-row,
+body[data-ui-theme="paper"] .pin-input,
+body[data-ui-theme="paper"] .mini-btn,
+body[data-ui-theme="paper"] .post-now-btn,
+body[data-ui-theme="paper"] .actor-link,
+body[data-ui-theme="paper"] .lock-btn,
+body[data-ui-theme="paper"] .interval-pill,
+body[data-ui-theme="paper"] .battle-quote {
+  background: var(--surface);
+}
+
+body[data-ui-theme="paper"] .mode-btn.active {
+  background: var(--lq-tint-strong);
+}
+
+body[data-ui-theme="paper"] .slider {
+  background: rgba(43, 36, 28, 0.18);
+}
+
+body[data-ui-theme="paper"] .preview-box {
+  border-color: rgba(43, 36, 28, 0.24);
+}
+
+body[data-ui-theme="paper"] .guide-key {
+  background: rgba(43, 36, 28, 0.08);
+}
+
+body[data-ui-theme="paper"] .current-theme-bar {
+  border-color: var(--border);
+}
+
+body[data-ui-theme="paper"] .lq-status.err,
+body[data-ui-theme="paper"] .lq-verdict.err,
+body[data-ui-theme="paper"] .studio-status.err,
+body[data-ui-theme="paper"] .auth-error,
+body[data-ui-theme="paper"] .lq-btn-danger {
+  color: #9f3a33;
+}
+
+body[data-ui-theme="paper"] .lq-btn-danger {
+  border-color: rgba(159, 58, 51, 0.3);
+}
+
+body[data-ui-theme="paper"] .lq-btn-danger:hover {
+  background: rgba(159, 58, 51, 0.08);
+  border-color: rgba(159, 58, 51, 0.45);
+}
+
+body[data-ui-theme="paper"] .lq-verdict.warn {
+  color: #7c5514;
+  border-color: rgba(124, 85, 20, 0.35);
+}
+
+body[data-ui-theme="paper"] .heat-tile.on {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::after { display: none; }
 }

@@ -22,29 +22,29 @@
   };
 
   const PERSONALITIES = [
-    { id: "philosopher", name: "The Philosopher", icon: "brain", accent: "#a78bfa", tag: "Existence, paradoxes, quiet depth" },
-    { id: "heartbroken-poet", name: "The Heartbroken Poet", icon: "feather", accent: "#fb7185", tag: "Lyrical, aching, unsent messages" },
-    { id: "midnight-thinker", name: "The Midnight Thinker", icon: "moon-star", accent: "#93c5fd", tag: "2am honesty, sudden clarity" },
-    { id: "stoic", name: "The Stoic", icon: "landmark", accent: "#94a3b8", tag: "Calm, grounded, no self-pity" },
-    { id: "cynic", name: "The Cynic", icon: "swords", accent: "#fbbf24", tag: "Dry, sharp, unsentimental" },
-    { id: "romantic", name: "The Romantic", icon: "rose", accent: "#f472b6", tag: "Warm, devoted, small wonders" },
-    { id: "overthinker", name: "The Overthinker", icon: "tornado", accent: "#60a5fa", tag: "Loops, tangents, anxious humor" },
-    { id: "brutally-honest", name: "The Brutally Honest One", icon: "zap", accent: "#f97316", tag: "Blunt, concise, cuts through" },
+    { id: "philosopher", name: "The Philosopher", icon: "brain", accent: "#b6a1e3", tag: "Existence, paradoxes, quiet depth" },
+    { id: "heartbroken-poet", name: "The Heartbroken Poet", icon: "feather", accent: "#d19a8d", tag: "Lyrical, aching, unsent messages" },
+    { id: "midnight-thinker", name: "The Midnight Thinker", icon: "moon-star", accent: "#93adc7", tag: "2am honesty, sudden clarity" },
+    { id: "stoic", name: "The Stoic", icon: "landmark", accent: "#a9b0a0", tag: "Calm, grounded, no self-pity" },
+    { id: "cynic", name: "The Cynic", icon: "swords", accent: "#d9b878", tag: "Dry, sharp, unsentimental" },
+    { id: "romantic", name: "The Romantic", icon: "rose", accent: "#ce9db1", tag: "Warm, devoted, small wonders" },
+    { id: "overthinker", name: "The Overthinker", icon: "tornado", accent: "#8fb0cf", tag: "Loops, tangents, anxious humor" },
+    { id: "brutally-honest", name: "The Brutally Honest One", icon: "zap", accent: "#d08a5e", tag: "Blunt, concise, cuts through" },
   ];
 
   const MOODS = [
-    { id: "nostalgic", name: "Nostalgic", icon: "hourglass", color: "#fbbf24" },
-    { id: "heartbroken", name: "Heartbroken", icon: "heart-crack", color: "#fb7185" },
-    { id: "peaceful", name: "Peaceful", icon: "bird", color: "#6ee7b7" },
-    { id: "motivated", name: "Motivated", icon: "flame", color: "#f97316" },
-    { id: "lonely", name: "Lonely", icon: "cloud-fog", color: "#93c5fd" },
-    { id: "ambitious", name: "Ambitious", icon: "mountain-snow", color: "#facc15" },
-    { id: "empty", name: "Empty", icon: "circle-dashed", color: "#94a3b8" },
-    { id: "hopeful", name: "Hopeful", icon: "sprout", color: "#34d399" },
-    { id: "angry", name: "Angry", icon: "zap", color: "#ef4444" },
-    { id: "romantic", name: "Romantic", icon: "rose", color: "#f472b6" },
-    { id: "confused", name: "Confused", icon: "tornado", color: "#a78bfa" },
-    { id: "overthinking", name: "Overthinking", icon: "iteration-ccw", color: "#60a5fa" },
+    { id: "nostalgic", name: "Nostalgic", icon: "hourglass", color: "#d9b878" },
+    { id: "heartbroken", name: "Heartbroken", icon: "heart-crack", color: "#d19a8d" },
+    { id: "peaceful", name: "Peaceful", icon: "bird", color: "#96b39b" },
+    { id: "motivated", name: "Motivated", icon: "flame", color: "#d08a5e" },
+    { id: "lonely", name: "Lonely", icon: "cloud-fog", color: "#93adc7" },
+    { id: "ambitious", name: "Ambitious", icon: "mountain-snow", color: "#c9b46f" },
+    { id: "empty", name: "Empty", icon: "circle-dashed", color: "#9a9a9f" },
+    { id: "hopeful", name: "Hopeful", icon: "sprout", color: "#9cb08f" },
+    { id: "angry", name: "Angry", icon: "zap", color: "#c9786b" },
+    { id: "romantic", name: "Romantic", icon: "rose", color: "#ce9db1" },
+    { id: "confused", name: "Confused", icon: "tornado", color: "#b6a1e3" },
+    { id: "overthinking", name: "Overthinking", icon: "iteration-ccw", color: "#8fb0cf" },
   ];
 
   const FONTS = [
@@ -819,7 +819,7 @@
       '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("settings", 14) + ' Settings</span><h1>Studio preferences</h1><p>Appearance, defaults and local data tools. Existing dashboard settings and server configuration are unchanged.</p></div></div>' +
       '  <div class="lq-settings-grid">' +
       '    <div class="lq-panel"><div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Appearance</span><span class="lq-panel-sub">uses the existing theme system</span></div>' +
-      '      <div class="lq-chip-row" id="lqThemeChoices"><button type="button" class="lq-chip" data-lq-theme="midnight">Midnight</button><button type="button" class="lq-chip" data-lq-theme="ocean">Ocean</button><button type="button" class="lq-chip" data-lq-theme="paper">Paper</button><button type="button" class="lq-chip" data-lq-theme="sunset">Sunset</button><button type="button" class="lq-chip" data-lq-theme="forest">Forest</button></div>' +
+      '      <div class="lq-chip-row" id="lqThemeChoices"><button type="button" class="lq-chip" data-lq-theme="midnight">Midnight ink</button><button type="button" class="lq-chip" data-lq-theme="ocean">Low tide</button><button type="button" class="lq-chip" data-lq-theme="paper">Newsprint</button><button type="button" class="lq-chip" data-lq-theme="sunset">Last light</button><button type="button" class="lq-chip" data-lq-theme="forest">Moss</button></div>' +
       '      <div class="lq-note">Theme changes also sync with the swatches in the header above the dashboard.</div>' +
       '      <div class="lq-actions"><button type="button" class="lq-btn" id="lqOpenGuideBtn">Open site guide</button></div>' +
       "    </div>" +
