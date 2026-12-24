@@ -92,6 +92,17 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const nowISO = () => new Date().toISOString();
+  const REDUCED_MOTION =
+    typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function debounce(fn, ms) {
+    let timer = 0;
+    return function () {
+      const ctx = this;
+      const args = arguments;
+      clearTimeout(timer);
+      timer = setTimeout(() => fn.apply(ctx, args), ms || 120);
+    };
+  }
 
   function toast(msg) {
     if (typeof window.showToast === "function") window.showToast(msg);
@@ -105,8 +116,25 @@
       } catch (_) {}
     }
     try {
-      await navigator.clipboard.writeText(text);
-      toast("Copied to clipboard");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        toast("Copied to clipboard");
+        return;
+      }
+    } catch (_) {}
+    // Legacy fallback for older mobile browsers / non-secure contexts.
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      toast(ok ? "Copied to clipboard" : "Copy failed");
     } catch (_) {
       toast("Copy failed");
     }
@@ -367,37 +395,48 @@
 
   async function ensureArchive(force) {
     if (state.archiveLoaded && !force) return state.archive;
-    if (state.archiveLoading) return state.archive;
+    // Share the in-flight request so concurrent callers (view hooks + idle
+    // preload + palette) all resolve once the archive is really ready.
+    if (state.archiveLoading && state.archivePromise) return state.archivePromise;
     state.archiveLoading = true;
-    const sources = [
-      "./posted.json",
-      "https://raw.githubusercontent.com/bigem-hub/bluesky_quote_generation/main/posted.json",
-    ];
-    let best = null;
-    await Promise.all(
-      sources.map(async (url) => {
-        try {
-          const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
-          if (!res.ok) return;
-          const data = await res.json();
-          if (!Array.isArray(data)) return;
-          const items = data.map(normalizePost).filter(Boolean);
-          if (!best || items.length > best.length) best = items;
-        } catch (_) {}
-      })
-    );
-    if (!best || !best.length) {
-      const cached = readLS(LS.archiveFull, null);
-      if (Array.isArray(cached) && cached.length) best = cached;
-    }
-    if (best && best.length) {
-      state.archive = best;
-      state.archiveLoaded = true;
-      writeLS(LS.archiveFull, best.slice(-400));
-      buildUniverse();
-    }
-    state.archiveLoading = false;
-    return state.archive;
+    state.archivePromise = (async () => {
+      const sources = [
+        "./posted.json",
+        "https://raw.githubusercontent.com/bigem-hub/bluesky_quote_generation/main/posted.json",
+      ];
+      let best = null;
+      try {
+        await Promise.all(
+          sources.map(async (url) => {
+            try {
+              const res = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+              if (!res.ok) return;
+              const data = await res.json();
+              if (!Array.isArray(data)) return;
+              const items = data.map(normalizePost).filter(Boolean);
+              if (!best || items.length > best.length) best = items;
+            } catch (_) {}
+          })
+        );
+        if (!best || !best.length) {
+          const cached = readLS(LS.archiveFull, null);
+          if (Array.isArray(cached) && cached.length) best = cached;
+        }
+        if (best && best.length) {
+          state.archive = best;
+          state.archiveLoaded = true;
+          writeLS(LS.archiveFull, best.slice(-400));
+          // Force the palette + universe caches to see the new archive.
+          paletteState.poolAt = 0;
+          state.universeSig = "";
+        }
+      } finally {
+        state.archiveLoading = false;
+        state.archivePromise = null;
+      }
+      return state.archive;
+    })();
+    return state.archivePromise;
   }
 
   /* ------------------------------ AI bridge ------------------------------ */
@@ -577,7 +616,8 @@
         '<div class="guide-row"><span class="guide-key">Quote Universe</span><span>Interactive clustered map of quotes. Drag to pan, scroll to zoom, click a node to see its details and similar quotes.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Explore</span><span>Roulette, Daily Challenge, Quote vs Quote, Hall of Fame, Quote DNA, Remix, Originality Checker and Voice-to-Quote.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Analytics</span><span>Charts built only from real data available here: published archive, posting frequency, categories and your local favourites/votes.</span></div>' +
-        '<div class="guide-row"><span class="guide-key">Archive</span><span>Searchable chronological Time Machine with date, theme and media filters, plus publication details.</span></div>';
+        '<div class="guide-row"><span class="guide-key">Archive</span><span>Searchable chronological Time Machine with date, theme and media filters, plus publication details.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Quick Jump · Ctrl / ⌘ + K</span><span>Open the command palette from anywhere to jump between views, search published quotes, switch themes and run actions. On mobile tap the floating search button (or press / on a keyboard).</span></div>';
       guide.appendChild(group);
     }
     return true;
@@ -585,6 +625,11 @@
 
   function setView(view, fromHash) {
     if (!NAV.some((n) => n.id === view)) view = "home";
+    // Stop the Quote Universe animation immediately when leaving its view.
+    if (view !== "universe" && state.universe && state.universe.raf) {
+      window.cancelAnimationFrame(state.universe.raf);
+      state.universe.raf = 0;
+    }
     state.view = view;
     document.body.dataset.lemoView = view;
     const navBtns = els.nav ? els.nav.querySelectorAll("[data-lq-nav]") : [];
@@ -4057,6 +4102,11 @@
     { id: "misc", name: "Everyday & other", color: "#8b909a", words: [] },
   ];
 
+  const CLUSTER_BY_ID = {};
+  CLUSTERS.forEach((c) => {
+    CLUSTER_BY_ID[c.id] = c;
+  });
+
   function tokenize(text) {
     return String(text || "")
       .toLowerCase()
@@ -4098,7 +4148,14 @@
     return votes;
   }
 
+  let favCacheAt = 0;
+  let favCacheSet = new Set();
   function localFavSet() {
+    // The universe canvas calls this on every frame; avoid re-parsing
+    // localStorage 30-60 times a second.
+    const now = Date.now();
+    if (now - favCacheAt < 1000) return favCacheSet;
+    favCacheAt = now;
     let favs = [];
     try {
       if (typeof loadSavedFavorites === "function") favs = loadSavedFavorites() || [];
@@ -4107,6 +4164,7 @@
     favs.forEach((f) => {
       if (f && f.quote) set.add(String(f.quote).toLowerCase());
     });
+    favCacheSet = set;
     return set;
   }
 
@@ -4222,6 +4280,28 @@
     nodes.forEach((n) => n.neighbors.sort((a, b) => b.sim - a.sim));
     u.layout = nodes;
     u.edges = edges;
+    // Precompute halo centres once per build instead of filtering the whole
+    // layout for every cluster on every animation frame.
+    const grouped = {};
+    nodes.forEach((n) => {
+      (grouped[n.cluster] = grouped[n.cluster] || []).push(n);
+    });
+    const halos = [];
+    CLUSTERS.forEach((c) => {
+      const list = grouped[c.id];
+      const count = (u.clusterCounts || {})[c.id];
+      if (!list || !list.length || !count) return;
+      let mx = 0;
+      let my = 0;
+      list.forEach((n) => {
+        mx += n.x;
+        my += n.y;
+      });
+      halos.push({ id: c.id, color: c.color, name: c.name, count, mx: mx / list.length, my: my / list.length });
+    });
+    u.halos = halos;
+    u.lastDraw = 0;
+    state.universeSig = mergedArchive().length + "|" + ((state.latest && state.latest.quote) || "");
     u.zoom = 1;
     u.panX = 0;
     u.panY = 0;
@@ -4370,7 +4450,8 @@
     const stage = $("lqUniverseStage");
     if (!canvas || !stage) return;
     const rect = stage.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const compact = window.innerWidth <= 900;
+    const dpr = Math.min(window.devicePixelRatio || 1, compact ? 1.5 : 2);
     const w = Math.max(240, Math.round(rect.width));
     const h = Math.max(280, Math.round(rect.height));
     canvas.width = Math.round(w * dpr);
@@ -4407,42 +4488,33 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const t = universeTransform();
+    const cx = t.cx;
+    const cy = t.cy;
+    const scale = t.scale;
     const time = ts || 0;
     const favs = localFavSet();
     const votes = localVoteCounts();
     const filter = u.clusterFilter;
 
-    // Soft cluster halos
-    CLUSTERS.forEach((c) => {
-      const count = (u.clusterCounts || {})[c.id];
-      if (!count) return;
-      const nodes = u.layout.filter((n) => n.cluster === c.id);
-      if (!nodes.length) return;
-      let mx = 0;
-      let my = 0;
-      nodes.forEach((n) => {
-        mx += n.x;
-        my += n.y;
-      });
-      mx /= nodes.length;
-      my /= nodes.length;
-      const px = t.cx + mx * t.scale;
-      const py = t.cy + my * t.scale;
-      const rad = t.scale * (0.1 + 0.022 * Math.sqrt(count));
-      const active = !filter || filter === c.id;
+    // Soft cluster halos (precomputed in buildUniverse)
+    (u.halos || []).forEach((h) => {
+      const px = cx + h.mx * scale;
+      const py = cy + h.my * scale;
+      const rad = scale * (0.1 + 0.022 * Math.sqrt(h.count));
+      const active = !filter || filter === h.id;
       const grad = ctx.createRadialGradient(px, py, 0, px, py, Math.max(12, rad));
-      grad.addColorStop(0, c.color + (active ? "22" : "0a"));
-      grad.addColorStop(1, c.color + "00");
+      grad.addColorStop(0, h.color + (active ? "22" : "0a"));
+      grad.addColorStop(1, h.color + "00");
       ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.arc(px, py, Math.max(12, rad), 0, Math.PI * 2);
       ctx.fill();
       if (active && u.zoom > 0.85) {
-        ctx.fillStyle = c.color + "cc";
+        ctx.fillStyle = h.color + "cc";
         ctx.font = "500 10px 'JetBrains Mono', monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillText(c.name.toUpperCase(), px, py - rad - 14);
+        ctx.fillText(h.name.toUpperCase(), px, py - rad - 14);
       }
     });
 
@@ -4454,49 +4526,54 @@
       if (!a || !b) return;
       const active = !filter || (a.cluster === filter && b.cluster === filter) || a.cluster === filter || b.cluster === filter;
       if (!active) return;
-      const pa = universeScreenPos(a);
-      const pb = universeScreenPos(b);
+      const ax = cx + a.x * scale;
+      const ay = cy + a.y * scale;
+      const bx = cx + b.x * scale;
+      const by = cy + b.y * scale;
       const selectedLink = u.selected != null && (u.selected === e.a || u.selected === e.b);
       const hoverLink = u.hover != null && (u.hover === e.a || u.hover === e.b);
-      const ca = (CLUSTERS.find((c) => c.id === a.cluster) || CLUSTERS[CLUSTERS.length - 1]).color;
+      const ca = (CLUSTER_BY_ID[a.cluster] || CLUSTERS[CLUSTERS.length - 1]).color;
       ctx.strokeStyle = selectedLink || hoverLink ? ca + "88" : ca + "26";
       ctx.lineWidth = selectedLink ? 1.6 : hoverLink ? 1.2 : 0.8;
       ctx.beginPath();
-      ctx.moveTo(pa.x, pa.y);
-      ctx.lineTo(pb.x, pb.y);
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
       ctx.stroke();
     });
 
     // Nodes
+    const zoomScale = Math.min(1.35, Math.max(0.8, 0.8 + u.zoom * 0.2));
+    const showHalo = u.zoom > 0.9;
     u.layout.forEach((n) => {
-      const p = universeScreenPos(n);
-      n.sx = p.x;
-      n.sy = p.y;
-      if (p.x < -30 || p.y < -30 || p.x > w + 30 || p.y > h + 30) return;
-      const c = CLUSTERS.find((cl) => cl.id === n.cluster) || CLUSTERS[CLUSTERS.length - 1];
+      const px = cx + n.x * scale;
+      const py = cy + n.y * scale;
+      n.sx = px;
+      n.sy = py;
+      if (px < -30 || py < -30 || px > w + 30 || py > h + 30) return;
+      const c = CLUSTER_BY_ID[n.cluster] || CLUSTERS[CLUSTERS.length - 1];
       const active = !filter || n.cluster === filter;
       const isSel = u.selected === n.i;
       const isHover = u.hover === n.i;
       const isFav = favs.has(n.quote.toLowerCase());
       const boost = (votes[n.quote] || 0) + (isFav ? 1 : 0);
-      const pulse = 0.5 + 0.5 * Math.sin(time / 900 + n.i * 0.7);
       const baseR = 3.6 + Math.min(4.5, boost * 1.4) + (n.quote.length > 120 ? 1.2 : 0);
-      const r = (isSel || isHover ? baseR + 2.5 : baseR) * Math.min(1.35, Math.max(0.8, 0.8 + u.zoom * 0.2));
+      const r = (isSel || isHover ? baseR + 2.5 : baseR) * zoomScale;
       ctx.globalAlpha = active ? 1 : 0.12;
       if (isSel || isHover) {
         ctx.beginPath();
         ctx.fillStyle = c.color + "30";
-        ctx.arc(p.x, p.y, r * 2.6, 0, Math.PI * 2);
+        ctx.arc(px, py, r * 2.6, 0, Math.PI * 2);
         ctx.fill();
-      } else if (u.zoom > 0.9 && active) {
+      } else if (showHalo && active && !REDUCED_MOTION) {
+        const pulse = 0.5 + 0.5 * Math.sin(time / 900 + n.i * 0.7);
         ctx.beginPath();
         ctx.fillStyle = c.color + "12";
-        ctx.arc(p.x, p.y, r * (1.8 + pulse * 0.4), 0, Math.PI * 2);
+        ctx.arc(px, py, r * (1.8 + pulse * 0.4), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.beginPath();
       ctx.fillStyle = c.color;
-      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.arc(px, py, r, 0, Math.PI * 2);
       ctx.fill();
       if (isSel || isHover) {
         ctx.lineWidth = 1.5;
@@ -4506,7 +4583,7 @@
       if (isFav) {
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(p.x + r * 0.8, p.y - r * 0.8, 1.5, 0, Math.PI * 2);
+        ctx.arc(px + r * 0.8, py - r * 0.8, 1.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -4515,12 +4592,18 @@
 
   function universeLoop(ts) {
     const u = state.universe;
-    if (state.view !== "universe" || !state.initialized) {
+    if (state.view !== "universe" || !state.initialized || document.hidden) {
       u.raf = 0;
       return;
     }
     if (!u.t0) u.t0 = ts;
-    drawUniverse(ts - u.t0);
+    // The pulse is decorative: cap it to ~30fps on phones / reduced motion.
+    const compact = window.innerWidth <= 900 || REDUCED_MOTION;
+    const minGap = compact ? 31 : 14;
+    if (!u.lastDraw || ts - u.lastDraw >= minGap) {
+      u.lastDraw = ts;
+      drawUniverse(REDUCED_MOTION ? 0 : ts - u.t0);
+    }
     u.raf = window.requestAnimationFrame(universeLoop);
   }
 
@@ -4768,13 +4851,32 @@
         }
       });
     }
+    // Pause the animation loop while the tab is hidden, and resume on return.
+    document.addEventListener("visibilitychange", () => {
+      if (state.view !== "universe") return;
+      const u = state.universe;
+      if (document.hidden) {
+        if (u.raf) {
+          window.cancelAnimationFrame(u.raf);
+          u.raf = 0;
+        }
+      } else {
+        resizeUniverseCanvas();
+        drawUniverse(REDUCED_MOTION ? 0 : performance.now() - (u.t0 || 0));
+        startUniverseLoop();
+      }
+    });
     onViewHooks.universe = () => {
       resizeUniverseCanvas();
       drawUniverse(0);
       startUniverseLoop();
       if (!state.universe.layout.length) {
         if (state.archiveLoaded) buildUniverse();
-        else ensureArchive().then(() => buildUniverse());
+        else {
+          ensureArchive().then(() => {
+            if (state.view === "universe" && !state.universe.layout.length) buildUniverse();
+          });
+        }
       }
     };
   }
@@ -6168,7 +6270,7 @@
       state.arch.visible = 24;
       renderArchive();
     };
-    if (search) search.addEventListener("input", apply);
+    if (search) search.addEventListener("input", debounce(apply, 140));
     if (from) from.addEventListener("change", apply);
     if (to) to.addEventListener("change", apply);
     if (theme) theme.addEventListener("change", apply);
@@ -6455,19 +6557,496 @@
     };
   }
 
+  /* ------------------------------ Command palette ------------------------------ */
+  const paletteState = { open: false, items: [], index: 0, lastFocus: null, pool: [], poolAt: 0 };
+
+  function setupPalette() {
+    if ($("lqPalette") || $("lqQuickBtn")) return;
+    const fab = document.createElement("button");
+    fab.type = "button";
+    fab.id = "lqQuickBtn";
+    fab.className = "lq-quick-fab";
+    fab.title = "Quick jump (Ctrl+K)";
+    fab.setAttribute("aria-label", "Open quick jump and search");
+    fab.innerHTML =
+      icon("search", 18) +
+      '<span class="lq-quick-fab-label">Jump</span>' +
+      '<kbd class="lq-quick-fab-kbd">Ctrl K</kbd>';
+    document.body.appendChild(fab);
+
+    const wrap = document.createElement("div");
+    wrap.id = "lqPalette";
+    wrap.className = "lq-palette";
+    wrap.hidden = true;
+    wrap.innerHTML =
+      '<div class="lq-palette-backdrop" data-lq-palette-close></div>' +
+      '<div class="lq-palette-card" role="dialog" aria-modal="true" aria-label="Quick jump and commands">' +
+      '  <div class="lq-palette-search">' +
+      '    <span class="lq-palette-search-ico" aria-hidden="true">' + icon("search", 17) + "</span>" +
+      '    <input type="search" id="lqPaletteInput" class="lq-palette-input" placeholder="Jump to a view, find a quote, or run a command…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search views, quotes and commands" aria-controls="lqPaletteList" />' +
+      '    <kbd class="lq-palette-esc">Esc</kbd>' +
+      "  </div>" +
+      '  <div class="lq-palette-list" id="lqPaletteList" role="listbox" aria-label="Results"></div>' +
+      '  <div class="lq-palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>Esc</kbd> close</span></div>' +
+      "</div>";
+    document.body.appendChild(wrap);
+
+    const input = $("lqPaletteInput");
+    const list = $("lqPaletteList");
+
+    const getPool = () => {
+      if (paletteState.pool.length && Date.now() - paletteState.poolAt < 4000) return paletteState.pool;
+      paletteState.poolAt = Date.now();
+      let pool = [];
+      try {
+        pool = allQuotePool().filter(
+          (p) => p && p.text && (!p.meta || (p.meta.source !== "draft" && p.meta.source !== "generated"))
+        );
+      } catch (_) {
+        pool = mergedArchive().map((p) => ({ text: p.quote, meta: { theme: p.theme, source: p.source, ts: p.ts } }));
+      }
+      const seen = new Set();
+      paletteState.pool = pool.filter((p) => {
+        const k = String(p.text).toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      return paletteState.pool;
+    };
+
+    const buildItems = (query) => {
+      const q = String(query || "").trim().toLowerCase();
+      const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+      const matchText = (hay, label) => {
+        if (!tokens.length) return 1;
+        const h = hay.toLowerCase();
+        if (!tokens.every((t) => h.includes(t))) return 0;
+        const l = label.toLowerCase();
+        let score = 1;
+        if (l === q) score = 100;
+        else if (l.startsWith(q)) score = 60;
+        else if (l.includes(q)) score = 30;
+        return score + tokens.length;
+      };
+      const items = [];
+
+      NAV.forEach((n) => {
+        const score = matchText(n.label + " " + n.id, n.label);
+        if (!score) return;
+        items.push({
+          kind: "views",
+          group: "Views",
+          score: score + 8,
+          label: n.label + (state.view === n.id ? " (current)" : ""),
+          sub: "View",
+          icon: n.icon,
+          run: () => {
+            setView(n.id);
+          },
+        });
+      });
+
+      const latestQuote = state.latest && state.latest.quote ? String(state.latest.quote) : "";
+      const latestTheme =
+        state.latest && state.latest.theme ? String(state.latest.theme).split("(")[0].trim() : "quote";
+      const actions = [
+        {
+          label: "Refresh posts now",
+          sub: "Fetch latest Bluesky data",
+          icon: "refresh",
+          keywords: "reload sync update poll",
+          run: () => {
+            if (typeof window.loadPosted === "function") window.loadPosted();
+            toast("Refreshing…");
+          },
+        },
+        {
+          label: "Copy latest quote",
+          sub: latestQuote ? latestQuote.slice(0, 60) : "No latest quote yet",
+          icon: "copy",
+          keywords: "clipboard",
+          run: () => {
+            if (!latestQuote) {
+              toast("No latest quote yet");
+              return;
+            }
+            copy(latestQuote).then(() => toast("Latest quote copied"));
+          },
+        },
+        {
+          label: "Save latest quote to favourites",
+          sub: "Star or unstar the latest post",
+          icon: "star",
+          keywords: "favorite bookmark",
+          run: () => {
+            if (!latestQuote) {
+              toast("No latest quote yet");
+              return;
+            }
+            let saved = false;
+            try {
+              if (typeof window.toggleFavorite === "function") saved = window.toggleFavorite(latestQuote, latestTheme);
+              if (typeof window.renderHistory === "function") window.renderHistory();
+            } catch (_) {}
+            toast(saved ? "Saved to favourites" : "Removed from favourites");
+          },
+        },
+        {
+          label: "Download latest quote as PNG card",
+          sub: "1080 × 1080 shareable card",
+          icon: "download",
+          keywords: "image export picture",
+          run: () => {
+            if (!latestQuote) {
+              toast("No latest quote yet");
+              return;
+            }
+            if (typeof window.downloadQuoteCardPng === "function") window.downloadQuoteCardPng(latestQuote, latestTheme);
+            else toast("Card export unavailable");
+          },
+        },
+        {
+          label: "Cycle colour theme",
+          sub: "Midnight → Ocean → Paper → Sunset → Forest",
+          icon: "palette",
+          keywords: "appearance dark light",
+          run: () => {
+            if (typeof window.cycleUiTheme === "function") window.cycleUiTheme();
+          },
+        },
+        {
+          label: "Toggle focus mode",
+          sub: "Hide everything except the countdown",
+          icon: "eye",
+          keywords: "zen clock",
+          run: () => {
+            const b = $("focusModeBtn");
+            if (b) b.click();
+          },
+        },
+        {
+          label: "Open site guide",
+          sub: "Manual, shortcuts and feature list",
+          icon: "book-open",
+          keywords: "help manual docs",
+          run: () => {
+            if (typeof window.openGuide === "function") window.openGuide();
+          },
+        },
+        {
+          label: "Pull Daily Oracle",
+          sub: "A random piece of wisdom from the void",
+          icon: "daily-oracle",
+          keywords: "fortune random joke",
+          run: () => {
+            setView("home");
+            if (typeof window.pullOracle === "function") window.pullOracle();
+            setTimeout(() => {
+              const el = $("oracleBox");
+              if (el && el.scrollIntoView) el.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "center" });
+            }, 60);
+          },
+        },
+        {
+          label: "Deal a new Quote Battle",
+          sub: "Pick the stronger of two random quotes",
+          icon: "quote-battle",
+          keywords: "duel vote game",
+          run: () => {
+            setView("home");
+            if (typeof window.startNewBattle === "function") window.startNewBattle(true);
+            setTimeout(() => {
+              const el = $("battleA");
+              if (el && el.scrollIntoView) el.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "center" });
+            }, 60);
+          },
+        },
+      ];
+      [
+        { id: "midnight", label: "Midnight ink" },
+        { id: "ocean", label: "Low tide" },
+        { id: "paper", label: "Newsprint" },
+        { id: "sunset", label: "Last light" },
+        { id: "forest", label: "Moss" },
+      ].forEach((t) => {
+        actions.push({
+          label: "Theme: " + t.label,
+          sub: "Switch colour theme",
+          icon: "palette",
+          keywords: "theme " + t.id,
+          run: () => {
+            if (typeof window.applyUiTheme === "function") window.applyUiTheme(t.id);
+          },
+        });
+      });
+      actions.forEach((a) => {
+        const score = matchText(a.label + " " + (a.sub || "") + " " + (a.keywords || ""), a.label);
+        if (!score) return;
+        items.push({ kind: "actions", group: "Actions", score: score + 4, label: a.label, sub: a.sub, icon: a.icon, run: a.run });
+      });
+
+      if (tokens.length) {
+        const pool = getPool();
+        const matches = [];
+        for (let i = 0; i < pool.length; i++) {
+          const p = pool[i];
+          const theme = p.meta && p.meta.theme ? String(p.meta.theme).split("(")[0].trim() : "quote";
+          const hay = (p.text + " " + theme + " " + ((p.meta && p.meta.source) || "")).toLowerCase();
+          if (!tokens.every((t) => hay.includes(t))) continue;
+          const textLower = String(p.text).toLowerCase();
+          let score = 2;
+          if (textLower.startsWith(q)) score = 12;
+          else if (textLower.includes(q)) score = 7;
+          matches.push({ p, theme, score });
+          if (matches.length >= 80) break;
+        }
+        matches.sort((a, b) => b.score - a.score || ((b.p.meta && b.p.meta.ts) || 0) - ((a.p.meta && a.p.meta.ts) || 0));
+        matches.slice(0, 8).forEach(({ p, theme, score }) => {
+          const snippet = String(p.text).trim();
+          items.push({
+            kind: "quotes",
+            group: "Quotes",
+            score: score - 2,
+            label: snippet,
+            sub: theme + (p.meta && p.meta.ts ? " · " + new Date(p.meta.ts).toLocaleDateString() : ""),
+            icon: "quote",
+            run: () => {
+              const search = $("lqArchSearch");
+              const needle = snippet.length > 60 ? snippet.slice(0, 60) : snippet;
+              if (search) search.value = needle;
+              state.arch.query = needle;
+              state.arch.visible = 24;
+              state.arch.theme = "";
+              state.arch.media = "all";
+              state.arch.from = "";
+              state.arch.to = "";
+              const themeSel = $("lqArchTheme");
+              const mediaSel = $("lqArchMedia");
+              if (themeSel) themeSel.value = "";
+              if (mediaSel) mediaSel.value = "all";
+              setView("archive");
+              const target = $("lqArchList");
+              if (target && target.scrollIntoView)
+                target.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "start" });
+            },
+          });
+        });
+      }
+      if (q) items.sort((a, b) => b.score - a.score);
+      return items.slice(0, 24);
+    };
+
+    const updatePaletteActive = () => {
+      const els = list.querySelectorAll(".lq-palette-item");
+      els.forEach((el, idx) => {
+        const on = idx === paletteState.index;
+        el.classList.toggle("active", on);
+        el.setAttribute("aria-selected", on ? "true" : "false");
+        if (on) {
+          input.setAttribute("aria-activedescendant", el.id);
+          if (el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+        }
+      });
+    };
+
+    const renderPalette = () => {
+      const items = buildItems(input.value);
+      paletteState.items = items;
+      if (paletteState.index >= items.length || paletteState.index < 0) paletteState.index = 0;
+      list.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "lq-palette-empty";
+        empty.textContent = "No matches. Try a view name, a quote word, or a theme.";
+        list.appendChild(empty);
+        input.removeAttribute("aria-activedescendant");
+        return;
+      }
+      let currentGroup = "";
+      items.forEach((item, idx) => {
+        if (item.group !== currentGroup) {
+          currentGroup = item.group;
+          const gh = document.createElement("div");
+          gh.className = "lq-palette-group";
+          gh.textContent = currentGroup;
+          list.appendChild(gh);
+        }
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "lq-palette-item" + (idx === paletteState.index ? " active" : "");
+        btn.id = "lqPaletteItem" + idx;
+        btn.setAttribute("role", "option");
+        btn.setAttribute("aria-selected", idx === paletteState.index ? "true" : "false");
+        const ico = document.createElement("span");
+        ico.className = "lq-palette-ico";
+        ico.setAttribute("aria-hidden", "true");
+        ico.innerHTML = icon(item.icon || "sparkles", 16);
+        const copyWrap = document.createElement("span");
+        copyWrap.className = "lq-palette-copy";
+        const lab = document.createElement("span");
+        lab.className = "lq-palette-label";
+        lab.textContent = item.label;
+        copyWrap.appendChild(lab);
+        if (item.sub) {
+          const sub = document.createElement("span");
+          sub.className = "lq-palette-sub";
+          sub.textContent = item.sub;
+          copyWrap.appendChild(sub);
+        }
+        const go = document.createElement("span");
+        go.className = "lq-palette-go";
+        go.setAttribute("aria-hidden", "true");
+        go.innerHTML = icon("chevron-right", 14);
+        btn.appendChild(ico);
+        btn.appendChild(copyWrap);
+        btn.appendChild(go);
+        btn.addEventListener("click", () => runPaletteItem(idx));
+        btn.addEventListener("mousemove", () => {
+          if (paletteState.index === idx) return;
+          paletteState.index = idx;
+          updatePaletteActive();
+        });
+        list.appendChild(btn);
+      });
+      updatePaletteActive();
+    };
+
+    const runPaletteItem = (idx) => {
+      const item = paletteState.items[idx];
+      if (!item) return;
+      closePalette();
+      try {
+        item.run();
+      } catch (err) {
+        console.error("[lemo] palette action failed:", err);
+      }
+    };
+
+    const movePalette = (delta) => {
+      const n = paletteState.items.length;
+      if (!n) return;
+      paletteState.index = (paletteState.index + delta + n) % n;
+      updatePaletteActive();
+    };
+
+    const openPalette = () => {
+      if (paletteState.open) return;
+      const shell = $("appShell");
+      if (!shell || shell.classList.contains("hidden")) return;
+      paletteState.open = true;
+      paletteState.lastFocus = document.activeElement;
+      paletteState.index = 0;
+      wrap.hidden = false;
+      document.body.classList.add("lq-palette-open");
+      input.value = "";
+      renderPalette();
+      setTimeout(() => {
+        try {
+          input.focus({ preventScroll: true });
+        } catch (_) {
+          input.focus();
+        }
+      }, 30);
+      if (!state.archiveLoaded) {
+        ensureArchive()
+          .then(() => {
+            paletteState.poolAt = 0;
+            if (paletteState.open) renderPalette();
+          })
+          .catch(() => {});
+      }
+    };
+
+    const closePalette = () => {
+      if (!paletteState.open) return;
+      paletteState.open = false;
+      wrap.hidden = true;
+      document.body.classList.remove("lq-palette-open");
+      const prev = paletteState.lastFocus;
+      if (prev && prev.focus && document.contains(prev)) {
+        try {
+          prev.focus({ preventScroll: true });
+        } catch (_) {}
+      }
+    };
+
+    fab.addEventListener("click", openPalette);
+    input.addEventListener("input", renderPalette);
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        movePalette(1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        movePalette(-1);
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        runPaletteItem(paletteState.index);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        closePalette();
+      } else if (e.key === "Home" && !e.shiftKey) {
+        e.preventDefault();
+        paletteState.index = 0;
+        updatePaletteActive();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        paletteState.index = Math.max(0, paletteState.items.length - 1);
+        updatePaletteActive();
+      }
+    });
+    wrap.addEventListener("click", (e) => {
+      if (e.target.closest("[data-lq-palette-close]")) closePalette();
+    });
+    document.addEventListener("keydown", (e) => {
+      const key = String(e.key || "").toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && key === "k") {
+        e.preventDefault();
+        if (paletteState.open) closePalette();
+        else openPalette();
+        return;
+      }
+      if (paletteState.open) {
+        if (e.key === "Escape") closePalette();
+        return;
+      }
+      if (key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const tag = String((e.target && e.target.tagName) || "").toUpperCase();
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable)) return;
+        const shell = $("appShell");
+        if (!shell || shell.classList.contains("hidden")) return;
+        e.preventDefault();
+        openPalette();
+      }
+    });
+    window.openLemoPalette = openPalette;
+  }
+
   /* ------------------------------ Data hook from dashboard ------------------------------ */
   function lemoOnData(total, latest, recent) {
     state.total = Number(total) || 0;
     state.latest = latest || null;
-    state.recent = Array.isArray(recent) ? recent.map(normalizePost).filter(Boolean) : [];
+    if (Array.isArray(recent)) state.recent = recent.map(normalizePost).filter(Boolean);
     if (!state.initialized) return;
-    renderHome();
-    renderArchive();
-    renderAnalytics();
+    // Polls often return identical data; skip every hidden/unchanged render.
+    const sig =
+      state.total +
+      "|" +
+      ((state.latest && state.latest.quote) || "") +
+      "|" +
+      state.recent.map((p) => (p.quote || "") + "@" + (p.timestamp || "")).join("|");
+    if (sig === state.dataSig) return;
+    state.dataSig = sig;
+    // Render only the visible view; other views refresh through onViewHooks.
+    if (state.view === "home") renderHome();
+    else if (state.view === "archive") renderArchive();
+    else if (state.view === "analytics") renderAnalytics();
     if (state.view === "universe" && state.archiveLoaded) {
-      const sig = mergedArchive().length + "|" + ((latest && latest.quote) || "");
-      if (state.universeSig !== sig) {
-        state.universeSig = sig;
+      const usig = mergedArchive().length + "|" + ((state.latest && state.latest.quote) || "");
+      if (state.universeSig !== usig) {
+        state.universeSig = usig;
         buildUniverse();
         resizeUniverseCanvas();
       }
@@ -6494,7 +7073,10 @@
     setupArchive();
     setupSettings();
     setupQueue();
-    renderHome();
+    setupPalette();
+    onViewHooks.home = () => {
+      renderHome();
+    };
 
     const hv = (location.hash || "").replace(/^#\/?/, "");
     state.view = NAV.some((n) => n.id === hv) ? hv : "home";
@@ -6516,24 +7098,35 @@
       }
     });
 
-    ensureArchive()
-      .then(() => {
-        state.universeSig = mergedArchive().length + "|" + ((state.latest && state.latest.quote) || "");
-        buildUniverse();
-        renderArchive();
-        renderAnalytics();
-        renderStorageList();
-        if (state.view === "universe") {
-          resizeUniverseCanvas();
-          startUniverseLoop();
-          renderUniverseDetail();
-        }
-        if (state.view === "explore") {
-          if (state.explore.tab === "duel") renderDuel();
-          else if (state.explore.tab === "hall") renderHall();
-        }
-      })
-      .catch(() => {});
+    // Load the full archive after first paint so phones become interactive
+    // quickly. Archive/Analytics/Universe view hooks load it on demand too.
+    const loadArchiveSoon = () => {
+      ensureArchive()
+        .then(() => {
+          state.universeSig = mergedArchive().length + "|" + ((state.latest && state.latest.quote) || "");
+          renderStorageList();
+          if (state.view === "archive") renderArchive();
+          else if (state.view === "analytics") renderAnalytics();
+          else if (state.view === "universe") {
+            if (!state.universe.layout.length) buildUniverse();
+            else {
+              resizeUniverseCanvas();
+              drawUniverse(0);
+            }
+            renderUniverseDetail();
+          }
+          if (state.view === "explore") {
+            if (state.explore.tab === "duel") renderDuel();
+            else if (state.explore.tab === "hall") renderHall();
+          }
+        })
+        .catch(() => {});
+    };
+    if ("requestIdleCallback" in window) {
+      window.requestIdleCallback(loadArchiveSoon, { timeout: 2200 });
+    } else {
+      setTimeout(loadArchiveSoon, 350);
+    }
   }
 
   window.lemoBoot = function () {
