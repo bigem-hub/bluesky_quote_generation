@@ -1713,7 +1713,7 @@ body.focus-mode .lq-nav {
 /* ---------- Archive ---------- */
 .lq-filter-bar {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 0.8fr)) auto;
+  grid-template-columns: minmax(0, 1.4fr) repeat(4, minmax(0, 0.8fr)) auto;
   gap: 8px;
   align-items: center;
 }
@@ -3961,4 +3961,67 @@ img, svg, canvas, video { max-width: 100%; }
   .lq-view,
   .lq-palette-card { animation: none !important; }
   * { scroll-behavior: auto !important; }
+}
+
+/* ==========================================================================
+   Discovery & sharing pack: archive tools, milestone, deep links
+   ========================================================================== */
+.lq-arch-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lq-arch-tools .lq-btn-ghost.is-active {
+  border-color: var(--live);
+  color: var(--live);
+  background: var(--lq-tint-strong);
+}
+.lq-arch-tools .lq-btn-ghost.is-active .lq-icon {
+  color: var(--live);
+}
+
+.lq-milestone-panel {
+  gap: 12px;
+}
+.lq-milestone-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lq-tint-strong);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.lq-milestone-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--live), var(--accent));
+  transition: width 0.5s ease;
+}
+
+.lq-panel code,
+.guide-row code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.92em;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: var(--lq-tint-strong);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .lq-arch-tools {
+    width: 100%;
+  }
+  .lq-arch-tools .lq-btn {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-milestone-fill {
+    transition: none;
+  }
 }

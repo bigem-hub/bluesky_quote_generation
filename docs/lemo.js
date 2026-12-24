@@ -107,8 +107,9 @@
   function toast(msg) {
     if (typeof window.showToast === "function") window.showToast(msg);
   }
-  async function copy(text, btn) {
+  async function copy(text, btn, okMsg) {
     if (!text) return;
+    const doneMsg = okMsg || "Copied to clipboard";
     if (typeof window.copyTextWithFeedback === "function" && btn) {
       try {
         await window.copyTextWithFeedback(text, btn);
@@ -118,7 +119,7 @@
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text);
-        toast("Copied to clipboard");
+        toast(doneMsg);
         return;
       }
     } catch (_) {}
@@ -134,10 +135,39 @@
       ta.select();
       const ok = document.execCommand("copy");
       ta.remove();
-      toast(ok ? "Copied to clipboard" : "Copy failed");
+      toast(ok ? doneMsg : "Copy failed");
     } catch (_) {
       toast("Copy failed");
     }
+  }
+
+  function quoteLink(quote) {
+    return location.origin + location.pathname + "?q=" + encodeURIComponent(String(quote || "").trim());
+  }
+
+  // Copy a deep link to the quote. When preferNative is set (e.g. the palette
+  // "Share latest quote" action) touch devices get the native share sheet.
+  async function shareQuote(quote, btn, preferNative) {
+    const text = String(quote || "").trim();
+    if (!text) return;
+    const url = quoteLink(text);
+    const coarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+    if (preferNative && coarse && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "Hollow Wisdom", text, url });
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = "Shared";
+          setTimeout(() => {
+            if (btn.textContent === "Shared") btn.textContent = orig;
+          }, 1400);
+        }
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    await copy(url, btn, "Quote link copied");
   }
   function downloadBlob(blob, filename) {
     const a = document.createElement("a");
@@ -249,6 +279,8 @@
       to: "",
       theme: "",
       media: "all",
+      sort: "newest",
+      favOnly: false,
       visible: 24,
       expanded: {},
     },
@@ -510,6 +542,11 @@
       '      <div class="lq-drafts" id="lqHomeDrafts"></div>' +
       "    </div>" +
       "  </div>" +
+      '  <div class="lq-panel lq-milestone-panel">' +
+      '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Publishing milestone</span><span class="lq-panel-sub" id="lqMilestoneSub">—</span></div>' +
+      '    <div class="lq-milestone-track" id="lqMilestoneTrack" role="progressbar" aria-label="Progress to next publishing milestone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="lq-milestone-fill" id="lqMilestoneBar"></div></div>' +
+      '    <div class="lq-note" id="lqMilestoneNote">Every 50 published quotes is a new milestone.</div>' +
+      "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="create" hidden>' +
       '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("quote-studio", 14) + ' Create</span><h1>Mood generator</h1><p>Choose one or more emotions, pick a personality, and generate original quotes in that voice. Switching personality never clears your prompt or results.</p></div></div>' +
@@ -617,7 +654,9 @@
         '<div class="guide-row"><span class="guide-key">Explore</span><span>Roulette, Daily Challenge, Quote vs Quote, Hall of Fame, Quote DNA, Remix, Originality Checker and Voice-to-Quote.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Analytics</span><span>Charts built only from real data available here: published archive, posting frequency, categories and your local favourites/votes.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Archive</span><span>Searchable chronological Time Machine with date, theme and media filters, plus publication details.</span></div>' +
-        '<div class="guide-row"><span class="guide-key">Quick Jump · Ctrl / ⌘ + K</span><span>Open the command palette from anywhere to jump between views, search published quotes, switch themes and run actions. On mobile tap the floating search button (or press / on a keyboard).</span></div>';
+        '<div class="guide-row"><span class="guide-key">Quick Jump · Ctrl / ⌘ + K</span><span>Open the command palette from anywhere to jump between views, search published quotes, share or copy links, resurface random quotes/favourites, switch themes and run actions. On mobile tap the floating search button (or press / on a keyboard).</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Share links</span><span>Use Link on any recent or archived quote to share or copy a <code>?q=</code> deep link. Opening it jumps straight to that quote in the Archive.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Archive power tools</span><span>Sort by newest, oldest, longest or shortest, toggle Favourites only, and export the currently filtered archive to CSV.</span></div>';
       guide.appendChild(group);
     }
     return true;
@@ -847,7 +886,7 @@
       '  <div class="lq-chart-card"><div class="lq-chart-head"><span class="lq-chart-title">Best-performing content</span><span class="lq-chart-sub">local favourites + battle votes</span></div><div id="lqBestList"></div><div class="lq-note">No engagement API is connected. Ranking uses quotes you saved as favourites and Quote vs Quote votes stored in this browser.</div></div>' +
       "</section>" +
       '<section class="lq-view" data-lq-view="archive" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("archive", 14) + ' Archive</span><h1>Quote Time Machine</h1><p>Browse every published quote in chronological order. Search, filter by date, theme or media, and open any entry for its publication history and versions.</p></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("archive", 14) + ' Archive</span><h1>Quote Time Machine</h1><p>Browse every published quote in chronological order. Search, filter by date, theme, media or favourites, sort the results, export CSV and share deep links to any quote.</p></div>' +
       '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqArchReload">Reload archive</button></div></div>' +
       '  <div class="lq-filter-bar">' +
       '    <div class="lq-field lq-search-field"><label class="lq-label" for="lqArchSearch">Search</label><input type="search" id="lqArchSearch" class="lq-input" placeholder="Word, phrase, theme or source…" /></div>' +
@@ -855,8 +894,9 @@
       '    <div class="lq-field"><label class="lq-label" for="lqArchTo">To date</label><input type="date" id="lqArchTo" class="lq-input" /></div>' +
       '    <div class="lq-field"><label class="lq-label" for="lqArchTheme">Theme</label><select id="lqArchTheme" class="lq-select"></select></div>' +
       '    <div class="lq-field"><label class="lq-label" for="lqArchMedia">Media</label><select id="lqArchMedia" class="lq-select"><option value="all">All</option><option value="image">With image</option><option value="text">Text only</option></select></div>' +
+      '    <div class="lq-field"><label class="lq-label" for="lqArchSort">Sort</label><select id="lqArchSort" class="lq-select"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="longest">Longest quotes</option><option value="shortest">Shortest quotes</option></select></div>' +
       "  </div>" +
-      '  <div class="lq-panel-head" style="padding:0 2px;"><span class="lq-status" id="lqArchSummary">Loading archive…</span><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchClear">Clear filters</button></div>' +
+      '  <div class="lq-panel-head" style="padding:0 2px;"><span class="lq-status" id="lqArchSummary">Loading archive…</span><span class="lq-arch-tools"><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchFavOnly" aria-pressed="false">' + icon("star", 13) + ' Favourites only</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchExportCsv">Export CSV</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchClear">Clear filters</button></span></div>' +
       '  <div class="lq-archive-list" id="lqArchList"></div>' +
       '  <div class="lq-actions"><button type="button" class="lq-btn" id="lqArchMore" hidden>Load more</button></div>' +
       "</section>" +
@@ -988,6 +1028,26 @@
     if (tip) {
       tip.textContent =
         "Featured: " + (favs.length ? favs.length + " favourite quote" + (favs.length === 1 ? "" : "s") + " saved locally." : "the live timer, Prompt Studio and Recent Posts above still run exactly as before.") ;
+    }
+    // Publishing milestone progress
+    const total = Math.max(0, Number(state.total) || 0);
+    const stepSize = 50;
+    const nextMilestone = (Math.floor(total / stepSize) + 1) * stepSize;
+    const prevMilestone = nextMilestone - stepSize;
+    const atMilestone = total > 0 && total % stepSize === 0;
+    const pct = atMilestone ? 100 : Math.max(0, Math.min(100, ((total - prevMilestone) / stepSize) * 100));
+    const mSub = $("lqMilestoneSub");
+    if (mSub) mSub.textContent = total + " / " + nextMilestone + " published";
+    const mBar = $("lqMilestoneBar");
+    if (mBar) mBar.style.width = (total === 0 ? 0 : Math.max(pct, 3)).toFixed(1) + "%";
+    const mTrack = $("lqMilestoneTrack");
+    if (mTrack) mTrack.setAttribute("aria-valuenow", String(Math.round(total === 0 ? 0 : pct)));
+    const mNote = $("lqMilestoneNote");
+    if (mNote) {
+      const rem = nextMilestone - total;
+      mNote.textContent = atMilestone
+        ? "Milestone reached — " + total + " quotes published! Next stop: " + nextMilestone + "."
+        : rem + " more " + (rem === 1 ? "quote" : "quotes") + " to reach " + nextMilestone + " published quotes.";
     }
   }
 
@@ -3328,6 +3388,7 @@
       } else if (act === "fav") {
         if (typeof toggleFavorite === "function") {
           toggleFavorite(text, btn.dataset.lqTheme || "quote");
+          favCacheAt = 0;
           let nowFav = false;
           try {
             nowFav = typeof isFavorited === "function" ? isFavorited(text) : false;
@@ -3340,7 +3401,10 @@
             if (state.explore.tab === "hall") renderHall();
             drawUniverse(0);
           }
+          if (state.view === "archive" && state.arch.favOnly) renderArchive();
         }
+      } else if (act === "share") {
+        shareQuote(text, btn);
       } else if (act === "chat-regen") {
         const idx = Number(btn.dataset.lqIndex);
         const msgs = state.chat.messages;
@@ -4150,11 +4214,11 @@
 
   let favCacheAt = 0;
   let favCacheSet = new Set();
-  function localFavSet() {
+  function localFavSet(force) {
     // The universe canvas calls this on every frame; avoid re-parsing
     // localStorage 30-60 times a second.
     const now = Date.now();
-    if (now - favCacheAt < 1000) return favCacheSet;
+    if (!force && now - favCacheAt < 1000) return favCacheSet;
     favCacheAt = now;
     let favs = [];
     try {
@@ -6105,7 +6169,10 @@
   function filteredArchive() {
     const f = state.arch;
     const q = f.query.trim().toLowerCase();
-    return mergedArchive().filter((p) => {
+    const favOnly = Boolean(f.favOnly);
+    const favSet = favOnly ? localFavSet(true) : null;
+    const items = mergedArchive().filter((p) => {
+      if (favOnly && !favSet.has(String(p.quote || "").toLowerCase())) return false;
       if (q) {
         const hay = (p.quote + " " + p.theme + " " + p.source).toLowerCase();
         if (!hay.includes(q)) return false;
@@ -6121,6 +6188,75 @@
       }
       return true;
     });
+    const sort = f.sort || "newest";
+    if (sort === "oldest") items.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    else if (sort === "longest") items.sort((a, b) => String(b.quote).length - String(a.quote).length || (b.ts || 0) - (a.ts || 0));
+    else if (sort === "shortest") items.sort((a, b) => String(a.quote).length - String(b.quote).length || (b.ts || 0) - (a.ts || 0));
+    else items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    return items;
+  }
+
+  function syncArchControls() {
+    const f = state.arch;
+    const search = $("lqArchSearch");
+    const from = $("lqArchFrom");
+    const to = $("lqArchTo");
+    const theme = $("lqArchTheme");
+    const media = $("lqArchMedia");
+    const sort = $("lqArchSort");
+    const favOnly = $("lqArchFavOnly");
+    if (search) search.value = f.query || "";
+    if (from) from.value = f.from || "";
+    if (to) to.value = f.to || "";
+    if (theme) theme.value = f.theme || "";
+    if (media) media.value = f.media || "all";
+    if (sort) sort.value = f.sort || "newest";
+    if (favOnly) {
+      favOnly.classList.toggle("is-active", Boolean(f.favOnly));
+      favOnly.setAttribute("aria-pressed", f.favOnly ? "true" : "false");
+    }
+  }
+
+  function applyArchiveFilters(next) {
+    const n = next || {};
+    const f = state.arch;
+    f.query = n.query != null ? String(n.query) : "";
+    f.from = n.from != null ? String(n.from) : "";
+    f.to = n.to != null ? String(n.to) : "";
+    f.theme = n.theme != null ? String(n.theme) : "";
+    f.media = n.media || "all";
+    f.sort = n.sort || "newest";
+    f.favOnly = Boolean(n.favOnly);
+    f.visible = 24;
+    syncArchControls();
+    renderArchive();
+  }
+
+  function openArchiveQuote(query) {
+    const q = String(query || "").trim();
+    if (!q) return;
+    setView("archive");
+    applyArchiveFilters({ query: q });
+    if (!state.archiveLoaded) {
+      ensureArchive().then(() => {
+        if (state.view === "archive") renderArchive();
+      });
+    }
+    setTimeout(() => {
+      const target = $("lqArchList");
+      if (target && target.scrollIntoView) target.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "start" });
+    }, 60);
+  }
+
+  function openArchiveFavourites() {
+    setView("archive");
+    applyArchiveFilters({ favOnly: true });
+    if (!state.archiveLoaded) {
+      ensureArchive().then(() => {
+        if (state.view === "archive") renderArchive();
+      });
+    }
+    toast("Showing favourite quotes only");
   }
 
   function localVersionsFor(quote) {
@@ -6141,10 +6277,13 @@
     const moreBtn = $("lqArchMore");
     if (!list) return;
     renderArchiveThemeOptions();
+    syncArchControls();
     const items = filteredArchive();
     const arch = mergedArchive();
     const f = state.arch;
-    const hasFilters = Boolean(f.query || f.theme || f.media !== "all" || f.from || f.to);
+    const hasFilters = Boolean(f.query || f.theme || f.media !== "all" || f.from || f.to || f.favOnly);
+    const sortLabel =
+      f.sort === "oldest" ? "oldest first" : f.sort === "longest" ? "longest first" : f.sort === "shortest" ? "shortest first" : "";
     if (summary) {
       summary.textContent = state.archiveLoading
         ? "Loading full archive…"
@@ -6153,6 +6292,7 @@
           arch.length +
           " quotes" +
           (hasFilters ? " match your filters" : " in chronological order") +
+          (sortLabel ? " · " + sortLabel : "") +
           (state.total ? " · " + state.total + " published total" : "");
     }
     if (!items.length) {
@@ -6179,7 +6319,7 @@
       }
       groupMap[key].items.push(p);
     });
-    const favSet = localFavSet();
+    const favSet = localFavSet(true);
     list.innerHTML = groups
       .map((g) => {
         const label = g.key === "unknown" ? "Unknown date" : new Date(g.key + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
@@ -6238,6 +6378,7 @@
               esc(time) +
               '</span><div class="lq-actions">' +
               '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="copy" data-lq-text="' + esc(p.quote) + '">Copy</button>' +
+              '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="share" data-lq-text="' + esc(p.quote) + '" title="Share or copy a Deep Link to this quote">Link</button>' +
               '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="draft" data-lq-text="' + esc(p.quote) + '" data-lq-persona-meta="archive">Save draft</button>' +
               '<button type="button" class="lq-btn lq-btn-sm lq-btn-accent" data-lq-act="design" data-lq-text="' + esc(p.quote) + '">Design</button>' +
               '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="fav" data-lq-text="' + esc(p.quote) + '" data-lq-theme="' + esc(String(p.theme || "quote").split("(")[0].trim()) + '">' + icon("star", 13, { className: isFav ? "lq-icon-filled" : "" }) + " " + (isFav ? "Favourited" : "Favourite") + "</button>" +
@@ -6261,12 +6402,15 @@
     const to = $("lqArchTo");
     const theme = $("lqArchTheme");
     const media = $("lqArchMedia");
+    const sort = $("lqArchSort");
+    const favOnlyBtn = $("lqArchFavOnly");
     const apply = () => {
       state.arch.query = search ? search.value : "";
       state.arch.from = from ? from.value : "";
       state.arch.to = to ? to.value : "";
       state.arch.theme = theme ? theme.value : "";
       state.arch.media = media ? media.value : "all";
+      state.arch.sort = sort ? sort.value : "newest";
       state.arch.visible = 24;
       renderArchive();
     };
@@ -6275,9 +6419,41 @@
     if (to) to.addEventListener("change", apply);
     if (theme) theme.addEventListener("change", apply);
     if (media) media.addEventListener("change", apply);
+    if (sort) sort.addEventListener("change", apply);
+    if (favOnlyBtn) {
+      favOnlyBtn.addEventListener("click", () => {
+        state.arch.favOnly = !state.arch.favOnly;
+        state.arch.visible = 24;
+        renderArchive();
+      });
+    }
+    const exportCsv = $("lqArchExportCsv");
+    if (exportCsv) {
+      exportCsv.addEventListener("click", () => {
+        const rows = [["timestamp", "date", "theme", "source", "media", "quote"]];
+        filteredArchive().forEach((p) => {
+          rows.push([
+            p.timestamp || "",
+            p.ts ? todayKey(new Date(p.ts)) : "",
+            String(p.theme || "quote").split("(")[0].trim(),
+            p.source || "",
+            p.image_source ? "image" : "text",
+            p.quote || "",
+          ]);
+        });
+        const csv = rows
+          .map((r) => r.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(","))
+          .join("\r\n");
+        downloadBlob(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }), "hollow-wisdom-archive-" + todayKey() + ".csv");
+        toast("Exported " + (rows.length - 1) + " quote" + (rows.length - 1 === 1 ? "" : "s") + " to CSV");
+      });
+    }
     const clear = $("lqArchClear");
     if (clear) {
       clear.addEventListener("click", () => {
+        state.arch.favOnly = false;
+        state.arch.sort = "newest";
+        if (sort) sort.value = "newest";
         if (search) search.value = "";
         if (from) from.value = "";
         if (to) to.value = "";
@@ -6315,6 +6491,7 @@
         renderArchive();
       });
     }
+    syncArchControls();
     onViewHooks.archive = () => {
       renderArchive();
       if (!state.archiveLoaded) {
@@ -6762,6 +6939,90 @@
             }, 60);
           },
         },
+        {
+          label: "Share latest quote",
+          sub: "Native share sheet on mobile, deep link on desktop",
+          icon: "external-link",
+          keywords: "send link",
+          run: () => {
+            if (!latestQuote) {
+              toast("No latest quote yet");
+              return;
+            }
+            shareQuote(latestQuote, null, true);
+          },
+        },
+        {
+          label: "Copy link to latest quote",
+          sub: "Shareable ?q= link that opens it in Archive",
+          icon: "quote-universe",
+          keywords: "url permalink deep link",
+          run: () => {
+            if (!latestQuote) {
+              toast("No latest quote yet");
+              return;
+            }
+            copy(quoteLink(latestQuote), null, "Quote link copied");
+          },
+        },
+        {
+          label: "Copy latest quote as Markdown",
+          sub: "Blockquote with theme attribution",
+          icon: "copy",
+          keywords: "md blockquote",
+          run: () => {
+            if (!latestQuote) {
+              toast("No latest quote yet");
+              return;
+            }
+            copy(`> ${latestQuote}\n\n— *Hollow Wisdom (${latestTheme})*`, null, "Markdown copied");
+          },
+        },
+        {
+          label: "Rediscover a random archived quote",
+          sub: "Jump to a random older quote in the Archive",
+          icon: "dices",
+          keywords: "random shuffle surprise vault",
+          run: () => {
+            const pool = mergedArchive();
+            if (!pool.length) {
+              toast("The archive is still loading — try again in a moment");
+              return;
+            }
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            openArchiveQuote(pick.quote);
+            toast("Rediscovered a quote from the archive");
+          },
+        },
+        {
+          label: "Open a random favourite",
+          sub: "Resurface one of your saved quotes",
+          icon: "star",
+          keywords: "saved bookmark random",
+          run: () => {
+            let favs = [];
+            try {
+              favs = typeof window.loadSavedFavorites === "function" ? window.loadSavedFavorites() || [] : [];
+            } catch (_) {}
+            favs = favs.filter((f) => f && f.quote);
+            if (!favs.length) {
+              toast("No favourites saved yet — star a quote first");
+              return;
+            }
+            const pick = favs[Math.floor(Math.random() * favs.length)];
+            openArchiveQuote(pick.quote);
+            toast("Opening a random favourite");
+          },
+        },
+        {
+          label: "Archive: favourites only",
+          sub: "Filter the Time Machine to your starred quotes",
+          icon: "star",
+          keywords: "saved starred filter",
+          run: () => {
+            openArchiveFavourites();
+          },
+        },
       ];
       [
         { id: "midnight", label: "Midnight ink" },
@@ -6812,23 +7073,8 @@
             sub: theme + (p.meta && p.meta.ts ? " · " + new Date(p.meta.ts).toLocaleDateString() : ""),
             icon: "quote",
             run: () => {
-              const search = $("lqArchSearch");
               const needle = snippet.length > 60 ? snippet.slice(0, 60) : snippet;
-              if (search) search.value = needle;
-              state.arch.query = needle;
-              state.arch.visible = 24;
-              state.arch.theme = "";
-              state.arch.media = "all";
-              state.arch.from = "";
-              state.arch.to = "";
-              const themeSel = $("lqArchTheme");
-              const mediaSel = $("lqArchMedia");
-              if (themeSel) themeSel.value = "";
-              if (mediaSel) mediaSel.value = "all";
-              setView("archive");
-              const target = $("lqArchList");
-              if (target && target.scrollIntoView)
-                target.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth", block: "start" });
+              openArchiveQuote(needle);
             },
           });
         });
@@ -7026,7 +7272,9 @@
 
   /* ------------------------------ Data hook from dashboard ------------------------------ */
   function lemoOnData(total, latest, recent) {
-    state.total = Number(total) || 0;
+    const prevTotal = Number(state.total) || 0;
+    const nextTotal = Number(total) || 0;
+    state.total = nextTotal;
     state.latest = latest || null;
     if (Array.isArray(recent)) state.recent = recent.map(normalizePost).filter(Boolean);
     if (!state.initialized) return;
@@ -7039,6 +7287,11 @@
       state.recent.map((p) => (p.quote || "") + "@" + (p.timestamp || "")).join("|");
     if (sig === state.dataSig) return;
     state.dataSig = sig;
+    if (!state.seenLiveData) {
+      state.seenLiveData = true;
+    } else if (prevTotal > 0 && nextTotal > prevTotal && Math.floor(nextTotal / 50) > Math.floor(prevTotal / 50)) {
+      toast("Milestone reached — " + Math.floor(nextTotal / 50) * 50 + " quotes published!");
+    }
     // Render only the visible view; other views refresh through onViewHooks.
     if (state.view === "home") renderHome();
     else if (state.view === "archive") renderArchive();
@@ -7081,6 +7334,15 @@
     const hv = (location.hash || "").replace(/^#\/?/, "");
     state.view = NAV.some((n) => n.id === hv) ? hv : "home";
     setView(state.view, true);
+
+    // Shareable deep link: ?q=<quote text> opens that quote in the Archive.
+    try {
+      const sharedQ = new URLSearchParams(location.search).get("q");
+      if (sharedQ && sharedQ.trim()) {
+        openArchiveQuote(sharedQ.trim().slice(0, 220));
+        setTimeout(() => toast("Opened shared quote"), 400);
+      }
+    } catch (_) {}
 
     document.addEventListener("keydown", (e) => {
       if (!state.initialized || state.view !== "designer") return;
@@ -7128,6 +7390,11 @@
       setTimeout(loadArchiveSoon, 350);
     }
   }
+
+  window.lemoQuoteLink = quoteLink;
+  window.lemoShareQuote = shareQuote;
+  window.lemoOpenQuote = openArchiveQuote;
+  window.lemoOpenFavourites = openArchiveFavourites;
 
   window.lemoBoot = function () {
     try {
