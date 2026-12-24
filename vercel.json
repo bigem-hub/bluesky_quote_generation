@@ -5,5 +5,5 @@
       "main": true
     }
   },
-  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- docs/index.html docs/lemo.js docs/lemo.css api/ vercel.json"
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- docs/index.html docs/lemo.js docs/lemo-icons.js docs/lemo.css api/ vercel.json"
 }

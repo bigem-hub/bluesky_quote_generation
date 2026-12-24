@@ -1566,7 +1566,7 @@
     <span class="aurora-blob b3"></span>
   </div>
   <div class="ambient-bar" aria-hidden="true"><div class="ambient-fill" id="ambientFill"></div></div>
-  <button type="button" id="backTopBtn" class="back-top-btn" title="Back to top">↑</button>
+  <button type="button" id="backTopBtn" class="back-top-btn" title="Back to top" aria-label="Back to top"><span data-lq-icon="arrow-up" data-lq-icon-size="18"></span></button>
   <section id="authScreen" class="auth-screen" aria-label="Authentication">
     <div class="brand">
       <span class="dot" aria-hidden="true"></span>
@@ -1610,9 +1610,9 @@
     </header>
 
     <div class="fun-bar" aria-live="polite">
-      <span class="fun-pill" id="greetingChip">☕ Hello</span>
-      <span class="fun-pill" id="streakChip" title="Consecutive on-time posts">🔥 Streak —</span>
-      <span class="fun-pill" id="vibeChip" title="Mood of the latest quote">✨ Vibe —</span>
+      <span class="fun-pill" id="greetingChip"><span class="fun-pill-icon" data-lq-icon="coffee" data-lq-icon-size="13" data-lq-icon-class="lq-icon-accent"></span><span class="fun-pill-text">Hello</span></span>
+      <span class="fun-pill" id="streakChip" title="Consecutive on-time posts"><span class="fun-pill-icon" data-lq-icon="flame" data-lq-icon-size="13" data-lq-icon-class="lq-icon-accent"></span><span class="fun-pill-text">Streak —</span></span>
+      <span class="fun-pill" id="vibeChip" title="Mood of the latest quote"><span class="fun-pill-icon" data-lq-icon="sparkles" data-lq-icon-size="13" data-lq-icon-class="lq-icon-violet"></span><span class="fun-pill-text">Vibe —</span></span>
     </div>
 
     <section class="timer-card" aria-label="Next Bluesky post countdown">
@@ -1659,7 +1659,7 @@
         <span>Latest post</span>
         <div class="header-right">
           <span id="latestSource">bluesky</span>
-          <button type="button" class="copy-btn star-btn" id="starLatestBtn" title="Save favorite">☆</button>
+          <button type="button" class="copy-btn star-btn" id="starLatestBtn" title="Save favorite" aria-label="Save favorite"><span data-lq-icon="star" data-lq-icon-size="15"></span></button>
           <button type="button" class="copy-btn" id="copyLatestBtn">Copy</button>
         </div>
       </div>
@@ -1671,7 +1671,7 @@
           <button type="button" class="copy-btn" id="shareLatestBtn" title="Share quote">Share</button>
           <button type="button" class="copy-btn" id="copyMdBtn" title="Copy as Markdown">MD</button>
           <button type="button" class="copy-btn" id="downloadCardBtn" title="Download shareable PNG card">PNG</button>
-          <a class="copy-btn" id="bskyComposeLink" href="https://bsky.app/intent/compose" target="_blank" rel="noreferrer" style="text-decoration:none;">Post ↗</a>
+          <a class="copy-btn btn-with-icon" id="bskyComposeLink" href="https://bsky.app/intent/compose" target="_blank" rel="noreferrer" style="text-decoration:none;"><span>Post</span><span data-lq-icon="external-link" data-lq-icon-size="12"></span></a>
           <span id="latestTime">—</span>
         </div>
       </div>
@@ -1817,7 +1817,7 @@
 
     <section class="studio-card" aria-label="Quote battle">
       <div class="studio-header">
-        <span>⚔️ Quote Battle</span>
+        <span class="studio-header-title"><span class="studio-header-icon" data-lq-icon="quote-battle" data-lq-icon-size="15"></span>Quote Battle</span>
         <span id="battleRecord">0 votes</span>
       </div>
       <p class="fun-sub">Which line hits harder? Tap the winner — your picks build a local hall of fame.</p>
@@ -1833,7 +1833,7 @@
 
     <section class="studio-card" aria-label="Word cloud">
       <div class="studio-header">
-        <span>☁️ Word Cloud</span>
+        <span class="studio-header-title"><span class="studio-header-icon" data-lq-icon="word-cloud" data-lq-icon-size="15"></span>Word Cloud</span>
         <span id="wordCloudCount">0 words</span>
       </div>
       <div class="word-cloud" id="wordCloud">
@@ -1844,7 +1844,7 @@
 
     <section class="studio-card" aria-label="Activity and achievements">
       <div class="studio-header">
-        <span>🏆 Achievements</span>
+        <span class="studio-header-title"><span class="studio-header-icon" data-lq-icon="achievements" data-lq-icon-size="15"></span>Achievements</span>
         <span id="achievementCount">0 / 9</span>
       </div>
       <div class="heat-grid" id="activityHeatmap" aria-label="Posting activity in the last 2 hours"></div>
@@ -1854,7 +1854,7 @@
 
     <section class="studio-card" aria-label="Daily oracle">
       <div class="studio-header">
-        <span>🔮 Daily Oracle</span>
+        <span class="studio-header-title"><span class="studio-header-icon" data-lq-icon="daily-oracle" data-lq-icon-size="15"></span>Daily Oracle</span>
         <span id="oracleTries">0 pulls</span>
       </div>
       <p class="fun-sub">A questionable piece of wisdom, freshly pulled from the void.</p>
@@ -1867,7 +1867,7 @@
       </div>
       <div class="studio-actions">
         <span class="studio-status" id="oracleStatus">Tap to consult.</span>
-        <button type="button" class="post-now-btn" id="oracleBtn">Consult 🔮</button>
+        <button type="button" class="post-now-btn btn-with-icon" id="oracleBtn"><span data-lq-icon="daily-oracle" data-lq-icon-size="14"></span><span>Consult</span></button>
       </div>
     </section>
 
@@ -1945,7 +1945,7 @@
 
     <footer class="footer">
       <span id="localClockFooter">Synced · Vercel &amp; Netlify</span>
-      <a href="https://github.com/bigem-hub/bluesky_quote_generation/actions" target="_blank" rel="noreferrer">View Actions ↗</a>
+      <a class="btn-with-icon" href="https://github.com/bigem-hub/bluesky_quote_generation/actions" target="_blank" rel="noreferrer"><span>View Actions</span><span data-lq-icon="external-link" data-lq-icon-size="12"></span></a>
     </footer>
   </main>
 
@@ -1980,13 +1980,13 @@
 
         <div class="guide-group">
           <div class="guide-group-title">Latest Post</div>
-          <div class="guide-row"><span class="guide-key">☆ / ★</span><span>Bookmark the quote to your browser's Saved list so you keep it even after 5h cleanup.</span></div>
+          <div class="guide-row"><span class="guide-key">Star</span><span>Bookmark the quote to your browser's Saved list so you keep it even after 5h cleanup. The star fills in when saved.</span></div>
           <div class="guide-row"><span class="guide-key">Copy</span><span>Copy the plain quote text to your clipboard.</span></div>
           <div class="guide-row"><span class="guide-key">Listen</span><span>Read the quote aloud using text-to-speech (tap again to stop).</span></div>
           <div class="guide-row"><span class="guide-key">Share</span><span>Open your phone's share sheet (or copy the quote on desktop).</span></div>
           <div class="guide-row"><span class="guide-key">MD</span><span>Copy the quote formatted as a Markdown blockquote.</span></div>
           <div class="guide-row"><span class="guide-key">PNG</span><span>Download a 1080×1080 shareable image card matching your active theme.</span></div>
-          <div class="guide-row"><span class="guide-key">Post ↗</span><span>Open Bluesky's composer prefilled with the latest quote.</span></div>
+          <div class="guide-row"><span class="guide-key">Post</span><span>Open Bluesky's composer prefilled with the latest quote.</span></div>
         </div>
 
         <div class="guide-group">
@@ -2005,7 +2005,7 @@
 
         <div class="guide-group">
           <div class="guide-group-title">Discover, Insights &amp; Tools</div>
-          <div class="guide-row"><span class="guide-key">Find / Follow ↗</span><span>Search Bluesky accounts by niche and open profiles directly to follow manually.</span></div>
+          <div class="guide-row"><span class="guide-key">Find / Follow</span><span>Search Bluesky accounts by niche and open profiles directly to follow manually.</span></div>
           <div class="guide-row"><span class="guide-key">Insights</span><span>Tracks % with image, avg/min/max character length, top AI, top themes, and post rate.</span></div>
           <div class="guide-row"><span class="guide-key">Idea Scratchpad</span><span>Save raw quote ideas locally; tap Use as Prompt to load them into Prompt Studio.</span></div>
           <div class="guide-row"><span class="guide-key">Draft Checker</span><span>Paste a quote to check the 140-char limit and similarity against recent posts.</span></div>
@@ -2044,6 +2044,7 @@
     </div>
   </div>
 
+  <script src="./lemo-icons.js"></script>
   <script src="./lemo.js"></script>
   <script>
     const INTERVAL_MINUTES = 10;
@@ -2685,7 +2686,7 @@
         link.href = actor.profileUrl || `https://bsky.app/profile/${encodeURIComponent(actor.handle)}`;
         link.target = "_blank";
         link.rel = "noreferrer";
-        link.textContent = "Follow ↗";
+        link.innerHTML = "<span>Follow</span>" + (window.LemoIcon ? window.LemoIcon("external-link", 12) : "");
 
         row.appendChild(left);
         row.appendChild(link);
@@ -3087,8 +3088,13 @@
 
     function updateLatestStar() {
       const saved = latestRawQuote && isFavorited(latestRawQuote);
-      starLatestBtn.textContent = saved ? "★" : "☆";
+      starLatestBtn.innerHTML = window.LemoIcon
+        ? window.LemoIcon("star", 15, { className: saved ? "lq-icon-filled" : "" })
+        : "";
       starLatestBtn.classList.toggle("saved", Boolean(saved));
+      starLatestBtn.setAttribute("aria-pressed", saved ? "true" : "false");
+      starLatestBtn.setAttribute("aria-label", saved ? "Remove from favorites" : "Save favorite");
+      starLatestBtn.title = saved ? "Saved — click to remove" : "Save favorite";
     }
 
     starLatestBtn.addEventListener("click", () => {
@@ -3126,7 +3132,7 @@
       if (!favs.length) {
         const empty = document.createElement("span");
         empty.className = "studio-status";
-        empty.textContent = "No saved favorites yet. Tap ☆ on any quote to bookmark it.";
+        empty.textContent = "No saved favorites yet. Tap the star on any quote to bookmark it.";
         historyListEl.appendChild(empty);
         return;
       }
@@ -3146,7 +3152,10 @@
         const starBtn = document.createElement("button");
         starBtn.type = "button";
         starBtn.className = "copy-btn star-btn saved";
-        starBtn.textContent = "★";
+        starBtn.innerHTML = window.LemoIcon ? window.LemoIcon("star", 15, { className: "lq-icon-filled" }) : "";
+        starBtn.title = "Remove from favorites";
+        starBtn.setAttribute("aria-label", "Remove from favorites");
+        starBtn.setAttribute("aria-pressed", "true");
         starBtn.addEventListener("click", () => { toggleFavorite(item.quote, item.theme); renderHistory(); });
         const pngBtn = document.createElement("button");
         pngBtn.type = "button";
@@ -3676,7 +3685,7 @@
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     // --- Toasts ---
-    function showToast(message) {
+    function showToast(message, iconName) {
       let stack = document.getElementById("toastStack");
       if (!stack) {
         stack = document.createElement("div");
@@ -3686,7 +3695,16 @@
       }
       const toast = document.createElement("div");
       toast.className = "toast";
-      toast.textContent = message;
+      if (window.LemoIcon) {
+        const ico = document.createElement("span");
+        ico.className = "toast-icon";
+        ico.innerHTML = window.LemoIcon(iconName || "sparkles", 14);
+        toast.appendChild(ico);
+      }
+      const text = document.createElement("span");
+      text.className = "toast-text";
+      text.textContent = message;
+      toast.appendChild(text);
       stack.appendChild(toast);
       setTimeout(() => toast.classList.add("out"), 2600);
       setTimeout(() => toast.remove(), 3000);
@@ -3770,15 +3788,31 @@
     const streakChipEl = document.getElementById("streakChip");
     const vibeChipEl = document.getElementById("vibeChip");
 
+    function paintFunPill(el, iconName, text, iconClass) {
+      if (!el) return;
+      if (!window.LemoIcon) {
+        el.textContent = text;
+        return;
+      }
+      el.innerHTML =
+        '<span class="fun-pill-icon" aria-hidden="true">' +
+        window.LemoIcon(iconName, 13, { className: iconClass || "" }) +
+        '</span><span class="fun-pill-text"></span>';
+      const txt = el.querySelector(".fun-pill-text");
+      if (txt) txt.textContent = text;
+    }
+
     let lastGreetingHour = -1;
     function updateGreeting() {
       if (!greetingChipEl) return;
       const h = new Date().getHours();
-      let text = "🌙 Night owl mode";
-      if (h >= 5 && h < 12) text = "☕ Good morning";
-      else if (h >= 12 && h < 17) text = "🌤️ Good afternoon";
-      else if (h >= 17 && h < 22) text = "🌆 Good evening";
-      greetingChipEl.textContent = text;
+      let text = "Night owl mode";
+      let iconName = "moon-star";
+      let iconClass = "lq-icon-violet";
+      if (h >= 5 && h < 12) { text = "Good morning"; iconName = "coffee"; iconClass = "lq-icon-accent"; }
+      else if (h >= 12 && h < 17) { text = "Good afternoon"; iconName = "cloud-sun"; iconClass = "lq-icon-accent"; }
+      else if (h >= 17 && h < 22) { text = "Good evening"; iconName = "sunset"; iconClass = "lq-icon-accent"; }
+      paintFunPill(greetingChipEl, iconName, text, iconClass);
       lastGreetingHour = h;
     }
 
@@ -3808,7 +3842,8 @@
     function updateStreakChip() {
       if (!streakChipEl) return;
       const streak = computePostingStreak();
-      streakChipEl.textContent = streak > 0 ? `🔥 Streak ${streak}` : "🔥 Streak —";
+      paintFunPill(streakChipEl, "flame", streak > 0 ? `Streak ${streak}` : "Streak —", "lq-icon-accent");
+      streakChipEl.classList.toggle("is-hot", streak > 0);
       streakChipEl.title = streak > 0
         ? `${streak} on-time post${streak > 1 ? "s" : ""} in a row`
         : "No on-time streak right now";
@@ -3817,25 +3852,26 @@
     function computeVibe(quote, theme) {
       const t = String(theme || "").toLowerCase();
       const q = String(quote || "");
-      if (t.includes("heartbreak") || t.includes("love")) return "💔 tender ache";
-      if (t.includes("sad")) return "🌧️ 3am feelings";
-      if (t.includes("money") || t.includes("survival")) return "💸 survival mode";
-      if (t.includes("overthink")) return "🌀 overthinking spiral";
-      if (t.includes("bot")) return "🤖 bot feelings";
-      if (t.includes("hope")) return "🌱 tired hope";
-      if (q.includes("!")) return "⚡ chaotic energy";
-      if (q.includes("?")) return "🤔 questioning everything";
-      return "😐 deadpan calm";
+      if (t.includes("heartbreak") || t.includes("love")) return { icon: "heart-crack", text: "tender ache" };
+      if (t.includes("sad")) return { icon: "cloud-rain", text: "3am feelings" };
+      if (t.includes("money") || t.includes("survival")) return { icon: "coins", text: "survival mode" };
+      if (t.includes("overthink")) return { icon: "tornado", text: "overthinking spiral" };
+      if (t.includes("bot")) return { icon: "bot", text: "bot feelings" };
+      if (t.includes("hope")) return { icon: "sprout", text: "tired hope" };
+      if (q.includes("!")) return { icon: "zap", text: "chaotic energy" };
+      if (q.includes("?")) return { icon: "circle-help", text: "questioning everything" };
+      return { icon: "meh", text: "deadpan calm" };
     }
 
     function updateVibeChip() {
       if (!vibeChipEl) return;
       if (!latestRawQuote) {
-        vibeChipEl.textContent = "✨ Vibe —";
+        paintFunPill(vibeChipEl, "sparkles", "Vibe —", "lq-icon-violet");
         return;
       }
       const genre = latestGenreEl ? latestGenreEl.textContent : "";
-      vibeChipEl.textContent = `✨ ${computeVibe(latestRawQuote, genre)}`;
+      const vibe = computeVibe(latestRawQuote, genre);
+      paintFunPill(vibeChipEl, vibe.icon, vibe.text, "lq-icon-violet");
     }
 
     // --- Theme tracking (for the Theme Explorer badge) + cycling shortcut ---
@@ -3864,7 +3900,7 @@
       const current = document.body.dataset.uiTheme || "midnight";
       const next = UI_THEMES_ORDER[(UI_THEMES_ORDER.indexOf(current) + 1) % UI_THEMES_ORDER.length];
       applyUiTheme(next);
-      showToast(`🎨 Theme: ${next}`);
+      showToast(`Theme: ${next}`, "palette");
     }
 
     // --- Quote Battle ---
@@ -3952,10 +3988,12 @@
       if (battleBEl) battleBEl.disabled = true;
       renderBattleMeta();
       if (battleStatusEl) {
-        battleStatusEl.textContent = `👑 Crowned: “${winner.slice(0, 54)}${winner.length > 54 ? "…" : ""}”`;
-        battleStatusEl.className = "studio-status ok";
+        battleStatusEl.innerHTML =
+          (window.LemoIcon ? '<span class="status-icon" aria-hidden="true">' + window.LemoIcon("achievements", 13) + "</span>" : "") +
+          '<span>“' + String(winner).slice(0, 54).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])) + (winner.length > 54 ? "…" : "") + "”</span>";
+        battleStatusEl.className = "studio-status ok status-with-icon";
       }
-      showToast("👑 Winner crowned!");
+      showToast("Winner crowned!", "achievements");
       evaluateAchievements(false);
       setTimeout(() => {
         if (battleResolved) startNewBattle(false);
@@ -4081,15 +4119,15 @@
     }
 
     const ACHIEVEMENTS = [
-      { id: "first", icon: "👀", title: "First Sighting", desc: "See a live post on the dashboard", test: () => recentPostsCache.length > 0 },
-      { id: "streak3", icon: "🎯", title: "On a Roll", desc: "3 on-time posts in a row", test: () => computePostingStreak() >= 3 },
-      { id: "streak6", icon: "🔥", title: "Hot Streak", desc: "6 on-time posts in a row", test: () => computePostingStreak() >= 6 },
-      { id: "curator", icon: "⭐", title: "Curator", desc: "Save 5 favourite quotes", test: () => loadSavedFavorites().length >= 5 },
-      { id: "judge", icon: "⚔️", title: "Quote Judge", desc: "Vote in 5 quote battles", test: () => battleVoteCount() >= 5 },
-      { id: "oracle", icon: "🔮", title: "Oracle Seeker", desc: "Pull 3 oracle fortunes", test: () => oracleTryCount() >= 3 },
-      { id: "explorer", icon: "🎨", title: "Theme Explorer", desc: "Try all 5 colour themes", test: () => themesTried().length >= 5 },
-      { id: "night", icon: "🌙", title: "Night Owl", desc: "Open the dashboard after midnight", test: () => { const h = new Date().getHours(); return h >= 0 && h < 5; } },
-      { id: "png", icon: "📸", title: "Card Maker", desc: "Download a shareable PNG card", test: () => localStorage.getItem("hw_card_made") === "1" },
+      { id: "first", icon: "eye", title: "First Sighting", desc: "See a live post on the dashboard", test: () => recentPostsCache.length > 0 },
+      { id: "streak3", icon: "target", title: "On a Roll", desc: "3 on-time posts in a row", test: () => computePostingStreak() >= 3 },
+      { id: "streak6", icon: "flame", title: "Hot Streak", desc: "6 on-time posts in a row", test: () => computePostingStreak() >= 6 },
+      { id: "curator", icon: "star", title: "Curator", desc: "Save 5 favourite quotes", test: () => loadSavedFavorites().length >= 5 },
+      { id: "judge", icon: "quote-battle", title: "Quote Judge", desc: "Vote in 5 quote battles", test: () => battleVoteCount() >= 5 },
+      { id: "oracle", icon: "daily-oracle", title: "Oracle Seeker", desc: "Pull 3 oracle fortunes", test: () => oracleTryCount() >= 3 },
+      { id: "explorer", icon: "palette", title: "Theme Explorer", desc: "Try all 5 colour themes", test: () => themesTried().length >= 5 },
+      { id: "night", icon: "moon-star", title: "Night Owl", desc: "Open the dashboard after midnight", test: () => { const h = new Date().getHours(); return h >= 0 && h < 5; } },
+      { id: "png", icon: "camera", title: "Card Maker", desc: "Download a shareable PNG card", test: () => localStorage.getItem("hw_card_made") === "1" },
     ];
 
     let achievementsEvaluating = false;
@@ -4110,7 +4148,7 @@
           if (ok) {
             unlocked[ach.id] = new Date().toISOString();
             changed = true;
-            showToast(`${ach.icon} Achievement unlocked: ${ach.title}`);
+            showToast(`Achievement unlocked: ${ach.title}`, ach.icon);
           }
         });
         if (changed) saveAchievements(unlocked);
@@ -4130,8 +4168,9 @@
           el.className = "badge" + (isOn ? " unlocked" : "");
           el.title = isOn ? `Unlocked ${String(unlocked[ach.id]).slice(0, 10)}` : "Locked";
           const icon = document.createElement("span");
-          icon.className = "badge-icon";
-          icon.textContent = ach.icon;
+          icon.className = "badge-icon" + (isOn ? " unlocked" : "");
+          icon.setAttribute("aria-hidden", "true");
+          icon.innerHTML = window.LemoIcon ? window.LemoIcon(ach.icon, 18) : "";
           const copy = document.createElement("span");
           copy.className = "badge-copy";
           const title = document.createElement("span");
@@ -4263,7 +4302,7 @@
       if (newQuote && newQuote !== prevQuote) {
         if (funInitialQuoteSeen && !PREFERS_REDUCED_MOTION) {
           burstConfetti(110);
-          showToast("🎉 New quote just dropped!");
+          showToast("New quote just dropped!", "sparkles");
           if (latestQuoteEl) {
             latestQuoteEl.classList.remove("quote-pop");
             void latestQuoteEl.offsetWidth;
@@ -4309,7 +4348,7 @@
         if (latestRawQuote) {
           toggleFavorite(latestRawQuote, latestGenreEl.textContent || "quote");
           renderHistory();
-          showToast(isFavorited(latestRawQuote) ? "⭐ Saved to favourites" : "Removed from favourites");
+          showToast(isFavorited(latestRawQuote) ? "Saved to favourites" : "Removed from favourites", "star");
         }
       } else if (key === "b") {
         startNewBattle(true);

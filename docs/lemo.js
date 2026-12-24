@@ -22,29 +22,29 @@
   };
 
   const PERSONALITIES = [
-    { id: "philosopher", name: "The Philosopher", icon: "🦉", accent: "#a78bfa", tag: "Existence, paradoxes, quiet depth" },
-    { id: "heartbroken-poet", name: "The Heartbroken Poet", icon: "🥀", accent: "#fb7185", tag: "Lyrical, aching, unsent messages" },
-    { id: "midnight-thinker", name: "The Midnight Thinker", icon: "🌙", accent: "#93c5fd", tag: "2am honesty, sudden clarity" },
-    { id: "stoic", name: "The Stoic", icon: "🏛️", accent: "#94a3b8", tag: "Calm, grounded, no self-pity" },
-    { id: "cynic", name: "The Cynic", icon: "🗡️", accent: "#fbbf24", tag: "Dry, sharp, unsentimental" },
-    { id: "romantic", name: "The Romantic", icon: "🌹", accent: "#f472b6", tag: "Warm, devoted, small wonders" },
-    { id: "overthinker", name: "The Overthinker", icon: "🌀", accent: "#60a5fa", tag: "Loops, tangents, anxious humor" },
-    { id: "brutally-honest", name: "The Brutally Honest One", icon: "⚡", accent: "#f97316", tag: "Blunt, concise, cuts through" },
+    { id: "philosopher", name: "The Philosopher", icon: "brain", accent: "#a78bfa", tag: "Existence, paradoxes, quiet depth" },
+    { id: "heartbroken-poet", name: "The Heartbroken Poet", icon: "feather", accent: "#fb7185", tag: "Lyrical, aching, unsent messages" },
+    { id: "midnight-thinker", name: "The Midnight Thinker", icon: "moon-star", accent: "#93c5fd", tag: "2am honesty, sudden clarity" },
+    { id: "stoic", name: "The Stoic", icon: "landmark", accent: "#94a3b8", tag: "Calm, grounded, no self-pity" },
+    { id: "cynic", name: "The Cynic", icon: "swords", accent: "#fbbf24", tag: "Dry, sharp, unsentimental" },
+    { id: "romantic", name: "The Romantic", icon: "rose", accent: "#f472b6", tag: "Warm, devoted, small wonders" },
+    { id: "overthinker", name: "The Overthinker", icon: "tornado", accent: "#60a5fa", tag: "Loops, tangents, anxious humor" },
+    { id: "brutally-honest", name: "The Brutally Honest One", icon: "zap", accent: "#f97316", tag: "Blunt, concise, cuts through" },
   ];
 
   const MOODS = [
-    { id: "nostalgic", name: "Nostalgic", icon: "🕰️", color: "#fbbf24" },
-    { id: "heartbroken", name: "Heartbroken", icon: "💔", color: "#fb7185" },
-    { id: "peaceful", name: "Peaceful", icon: "🕊️", color: "#6ee7b7" },
-    { id: "motivated", name: "Motivated", icon: "🔥", color: "#f97316" },
-    { id: "lonely", name: "Lonely", icon: "🌫️", color: "#93c5fd" },
-    { id: "ambitious", name: "Ambitious", icon: "🏔️", color: "#facc15" },
-    { id: "empty", name: "Empty", icon: "🫥", color: "#94a3b8" },
-    { id: "hopeful", name: "Hopeful", icon: "🌱", color: "#34d399" },
-    { id: "angry", name: "Angry", icon: "⚡", color: "#ef4444" },
-    { id: "romantic", name: "Romantic", icon: "🌹", color: "#f472b6" },
-    { id: "confused", name: "Confused", icon: "🌀", color: "#a78bfa" },
-    { id: "overthinking", name: "Overthinking", icon: "🔁", color: "#60a5fa" },
+    { id: "nostalgic", name: "Nostalgic", icon: "hourglass", color: "#fbbf24" },
+    { id: "heartbroken", name: "Heartbroken", icon: "heart-crack", color: "#fb7185" },
+    { id: "peaceful", name: "Peaceful", icon: "bird", color: "#6ee7b7" },
+    { id: "motivated", name: "Motivated", icon: "flame", color: "#f97316" },
+    { id: "lonely", name: "Lonely", icon: "cloud-fog", color: "#93c5fd" },
+    { id: "ambitious", name: "Ambitious", icon: "mountain-snow", color: "#facc15" },
+    { id: "empty", name: "Empty", icon: "circle-dashed", color: "#94a3b8" },
+    { id: "hopeful", name: "Hopeful", icon: "sprout", color: "#34d399" },
+    { id: "angry", name: "Angry", icon: "zap", color: "#ef4444" },
+    { id: "romantic", name: "Romantic", icon: "rose", color: "#f472b6" },
+    { id: "confused", name: "Confused", icon: "tornado", color: "#a78bfa" },
+    { id: "overthinking", name: "Overthinking", icon: "iteration-ccw", color: "#60a5fa" },
   ];
 
   const FONTS = [
@@ -57,16 +57,16 @@
   ];
 
   const NAV = [
-    { id: "home", label: "Home", icon: "M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" },
-    { id: "create", label: "Create", icon: "M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4" },
-    { id: "chat", label: "AI Studio", icon: "M21 12a8 8 0 0 1-8 8H6l-4 2 1.5-5A8 8 0 1 1 21 12z" },
-    { id: "designer", label: "Designer Studio", icon: "M4 20h4l11-11-4-4L4 16zM14 5l4 4" },
-    { id: "queue", label: "Bluesky Queue", icon: "M4 6h16M4 12h10M4 18h7M17 13l3-3 3 3M20 10v10" },
-    { id: "universe", label: "Quote Universe", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" },
-    { id: "explore", label: "Explore", icon: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16 8l-2.5 5.5L8 16l2.5-5.5z" },
-    { id: "analytics", label: "Analytics", icon: "M4 20V10M10 20V4M16 20v-7M22 20H2" },
-    { id: "archive", label: "Archive", icon: "M3 5h18v4H3zM5 9v11h14V9M9 13h6" },
-    { id: "settings", label: "Settings", icon: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1" },
+    { id: "home", label: "Home", icon: "house" },
+    { id: "create", label: "Create", icon: "quote-studio" },
+    { id: "chat", label: "AI Studio", icon: "ai-studio" },
+    { id: "designer", label: "Designer Studio", icon: "designer-studio" },
+    { id: "queue", label: "Bluesky Queue", icon: "bluesky-queue" },
+    { id: "universe", label: "Quote Universe", icon: "quote-universe" },
+    { id: "explore", label: "Explore", icon: "explore" },
+    { id: "analytics", label: "Analytics", icon: "analytics" },
+    { id: "archive", label: "Archive", icon: "archive" },
+    { id: "settings", label: "Settings", icon: "settings" },
   ];
 
   /* ------------------------------ Helpers ------------------------------ */
@@ -128,9 +128,17 @@
       return null;
     }
   }
-  function icon(path, size) {
+  function icon(name, size, opts) {
     const s = size || 14;
-    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+    if (typeof window.LemoIcon === "function") {
+      const o = opts && typeof opts === "object" ? Object.assign({}, opts, { size: s }) : { size: s };
+      return window.LemoIcon(name, o);
+    }
+    return "";
+  }
+  function illustration(name, className) {
+    if (typeof window.LemoIllustration === "function") return window.LemoIllustration(name, { className: className || "" });
+    return "";
   }
 
   /* ------------------------------ State ------------------------------ */
@@ -442,21 +450,22 @@
   function buildViewShell() {
     return (
       '<section class="lq-view" data-lq-view="home">' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">LemoQuote 2.0</span><h1>Studio shelf</h1><p>Your generator, designer and exploration tools — the live bot dashboard above is untouched.</p></div>' +
-      '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-primary" data-lq-nav="create">New quote</button><button type="button" class="lq-btn" data-lq-nav="designer">Open Designer</button></div></div>' +
+      '  <div class="lq-view-head lq-home-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("quote-studio", 14) + ' LemoQuote 2.0</span><h1>Studio shelf</h1><p>Your generator, designer and exploration tools — the live bot dashboard above is untouched.</p></div>' +
+      '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-primary" data-lq-nav="create">' + icon("plus", 14) + ' New quote</button><button type="button" class="lq-btn" data-lq-nav="designer">' + icon("designer-studio", 14) + ' Open Designer</button></div>' +
+      '    <div class="lq-home-art" aria-hidden="true">' + illustration("shelf", "lq-illustration-shelf") + '</div></div>' +
       '  <div class="lq-grid-2">' +
       '    <div class="lq-panel"><div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Quick start</span><span class="lq-panel-sub" id="lqHomeCounts">—</span></div>' +
       '      <div class="lq-chip-row">' +
-      '        <button type="button" class="lq-chip" data-lq-nav="create">🎭 Mood generator</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="chat">💬 AI quote chat</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="designer">🎨 Designer Studio</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="queue">📬 Bluesky Queue</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="universe">🌌 Quote Universe</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="explore">🎲 Explore tools</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="analytics">📈 Analytics</button>' +
-      '        <button type="button" class="lq-chip" data-lq-nav="archive">🕰️ Time Machine</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="create">' + icon("quote-studio", 14) + ' Mood generator</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="chat">' + icon("ai-studio", 14) + ' AI quote chat</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="designer">' + icon("designer-studio", 14) + ' Designer Studio</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="queue">' + icon("bluesky-queue", 14) + ' Bluesky Queue</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="universe">' + icon("quote-universe", 14) + ' Quote Universe</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="explore">' + icon("explore", 14) + ' Explore tools</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="analytics">' + icon("analytics", 14) + ' Analytics</button>' +
+      '        <button type="button" class="lq-chip" data-lq-nav="archive">' + icon("archive", 14) + ' Time Machine</button>' +
       "      </div>" +
-      '      <div class="lq-empty" id="lqHomeTip">Pick a mood and a personality in Create, or ask the AI quote chat for something specific.</div>' +
+      '      <div class="lq-empty lq-empty-inline" id="lqHomeTip">Pick a mood and a personality in Create, or ask the AI quote chat for something specific.</div>' +
       "    </div>" +
       '    <div class="lq-panel"><div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Drafts</span><span class="lq-panel-sub" id="lqHomeDraftCount">0 saved</span></div>' +
       '      <div class="lq-drafts" id="lqHomeDrafts"></div>' +
@@ -464,7 +473,7 @@
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="create" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Create</span><h1>Mood generator</h1><p>Choose one or more emotions, pick a personality, and generate original quotes in that voice. Switching personality never clears your prompt or results.</p></div></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("quote-studio", 14) + ' Create</span><h1>Mood generator</h1><p>Choose one or more emotions, pick a personality, and generate original quotes in that voice. Switching personality never clears your prompt or results.</p></div></div>' +
       '  <div class="lq-split">' +
       '    <div class="lq-panel">' +
       '      <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Mood mix</span><span class="lq-panel-sub" id="lqMoodSelectedCount">0 selected</span></div>' +
@@ -492,7 +501,7 @@
       "  </div>" +
       '  <div class="lq-panel">' +
       '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Generated variations</span><span class="lq-panel-sub" id="lqCreateProvider"></span></div>' +
-      '    <div class="lq-quote-list" id="lqCreateResults"><div class="lq-empty">Your generated variations will appear here. Each one can be refined, shortened, expanded, sent to the Designer Studio, or saved to drafts.</div></div>' +
+      '    <div class="lq-quote-list" id="lqCreateResults"><div class="lq-empty lq-empty-illustrated"><div class="lq-empty-art">' + illustration("empty-designs") + '</div>Your generated variations will appear here. Each one can be refined, shortened, expanded, sent to the Designer Studio, or saved to drafts.</div></div>' +
       "  </div>" +
       "</section>" +
       "<!--LQ_VIEWS-->"
@@ -607,8 +616,8 @@
   function viewsRemainingA() {
     return (
       '<section class="lq-view" data-lq-view="chat" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">AI Studio</span><h1>AI quote chat</h1><p>Describe an emotion, situation or half-formed thought in plain language. The assistant replies and returns original variations you can refine, shorten, expand, change tone, save or design.</p></div>' +
-      '    <div class="lq-head-actions"><button type="button" class="lq-btn" id="lqChatClear">New conversation</button></div></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("ai-studio", 14) + ' AI Studio</span><h1>AI quote chat</h1><p>Describe an emotion, situation or half-formed thought in plain language. The assistant replies and returns original variations you can refine, shorten, expand, change tone, save or design.</p></div>' +
+      '    <div class="lq-head-actions"><button type="button" class="lq-btn" id="lqChatClear">' + icon("plus", 14) + ' New conversation</button></div></div>' +
       '  <div class="lq-split">' +
       '    <div class="lq-panel lq-chat-panel">' +
       '      <div class="lq-chat-top"><span class="lq-panel-title"><span class="lq-dot"></span>Conversation</span><span class="lq-panel-sub" id="lqChatProvider"></span></div>' +
@@ -622,8 +631,8 @@
       '          <button type="button" class="lq-suggestion" data-lq-suggest="Something gentle about starting over without punishing yourself.">Gentle restart</button>' +
       "        </div>" +
       '        <div class="lq-chat-composer-row">' +
-      '          <div class="lq-voice-row"><button type="button" class="lq-btn lq-btn-sm lq-mic-btn" id="lqChatMic" title="Dictate a thought">🎙 Voice</button><span class="lq-status" id="lqChatStatus">Enter to send · Shift+Enter for a new line</span></div>' +
-      '          <button type="button" class="lq-btn lq-btn-primary" id="lqChatSend">Generate</button>' +
+      '          <div class="lq-voice-row"><button type="button" class="lq-btn lq-btn-sm lq-mic-btn" id="lqChatMic" title="Dictate a thought">' + icon("mic", 13) + ' <span class="lq-btn-label">Voice</span></button><span class="lq-status" id="lqChatStatus">Enter to send · Shift+Enter for a new line</span></div>' +
+      '          <button type="button" class="lq-btn lq-btn-primary" id="lqChatSend">' + icon("sparkles", 13) + ' Generate</button>' +
       "        </div>" +
       "      </div>" +
       "    </div>" +
@@ -636,12 +645,12 @@
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="designer" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Designer Studio</span><h1>Visual quote editor</h1><p>Typography, gradients, images, text placement, shadows, watermark and export — with live preview, undo/redo and saved designs.</p></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("designer-studio", 14) + ' Designer Studio</span><h1>Visual quote editor</h1><p>Typography, gradients, images, text placement, shadows, watermark and export — with live preview, undo/redo and saved designs.</p></div>' +
       '    <div class="lq-head-actions">' +
-      '      <button type="button" class="lq-btn lq-btn-sm" id="lqDesignUndo" title="Undo">↶ Undo</button>' +
-      '      <button type="button" class="lq-btn lq-btn-sm" id="lqDesignRedo" title="Redo">↷ Redo</button>' +
-      '      <button type="button" class="lq-btn lq-btn-accent" id="lqDesignExport">Export PNG</button>' +
-      '      <button type="button" class="lq-btn lq-btn-queue" id="lqDesignQueue" title="Add this finished design to the Bluesky Queue">＋ Add to Bluesky Queue</button>' +
+      '      <button type="button" class="lq-btn lq-btn-sm" id="lqDesignUndo" title="Undo">' + icon("undo-2", 13) + ' Undo</button>' +
+      '      <button type="button" class="lq-btn lq-btn-sm" id="lqDesignRedo" title="Redo">' + icon("redo-2", 13) + ' Redo</button>' +
+      '      <button type="button" class="lq-btn lq-btn-accent" id="lqDesignExport">' + icon("download", 13) + ' Export PNG</button>' +
+      '      <button type="button" class="lq-btn lq-btn-queue" id="lqDesignQueue" title="Add this finished design to the Bluesky Queue">' + icon("plus", 13) + ' Add to Bluesky Queue</button>' +
       "    </div></div>" +
       '  <div class="lq-designer-grid">' +
       '    <div class="lq-panel lq-stage-panel">' +
@@ -674,7 +683,7 @@
       '        <div class="lq-field"><span class="lq-label">Text color</span><div class="lq-control-row"><input type="color" id="lqTextColor" class="lq-color" /><span class="lq-status" id="lqTextColorOut"></span></div></div>' +
       '        <div class="lq-field"><span class="lq-label">Background</span><div class="lq-seg" id="lqBgTypeSeg"><button type="button" data-bg="solid">Solid</button><button type="button" data-bg="gradient">Gradient</button><button type="button" data-bg="image">Image</button></div></div>' +
       '        <div class="lq-field" id="lqSolidField"><span class="lq-label">Solid color</span><input type="color" id="lqBgColor" class="lq-color" /></div>' +
-      '        <div class="lq-field" id="lqGradField"><span class="lq-label">Gradient</span><div class="lq-control-row"><input type="color" id="lqGradA" class="lq-color" /><input type="color" id="lqGradB" class="lq-color" /><span class="lq-status">↔</span></div></div>' +
+      '        <div class="lq-field" id="lqGradField"><span class="lq-label">Gradient</span><div class="lq-control-row"><input type="color" id="lqGradA" class="lq-color" /><input type="color" id="lqGradB" class="lq-color" /><span class="lq-status lq-swap-mark">' + icon("arrow-left-right", 14, { label: "Gradient start to end" }) + '</span></div></div>' +
       '        <div class="lq-field" id="lqGradAngleField"><label class="lq-label" for="lqGradAngle">Gradient angle</label><div class="lq-control-row"><input type="range" id="lqGradAngle" class="lq-range" min="0" max="360" step="5" /><output id="lqGradAngleOut"></output></div></div>' +
       '        <div class="lq-field full" id="lqImageField"><span class="lq-label">Image background</span><div class="lq-image-drop"><label class="lq-btn lq-btn-sm lq-file-btn">Choose image<input type="file" id="lqBgImageFile" accept="image/*" /></label><button type="button" class="lq-btn lq-btn-sm" id="lqBgImageClear">Remove</button><div class="lq-control-row" style="flex:1 1 140px;"><span class="lq-label">Dim</span><input type="range" id="lqImgDim" class="lq-range" min="0" max="0.85" step="0.05" /></div></div></div>' +
       "      </div>" +
@@ -696,7 +705,7 @@
   function viewsRemainingB() {
     return (
       '<section class="lq-view" data-lq-view="universe" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Quote Universe</span><h1>Every quote is a star</h1><p>Quotes cluster by mood, topic and shared meaning. Drag to pan, scroll or pinch to zoom, hover for a preview and click a node to explore its neighbours.</p></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("quote-universe", 14) + ' Quote Universe</span><h1>Every quote is a star</h1><p>Quotes cluster by mood, topic and shared meaning. Drag to pan, scroll or pinch to zoom, hover for a preview and click a node to explore its neighbours.</p></div>' +
       '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqUniverseReset">Reset view</button><button type="button" class="lq-btn lq-btn-sm" id="lqUniverseReload">Reload archive</button></div></div>' +
       '  <div class="lq-universe-layout">' +
       '    <div class="lq-universe-stage" id="lqUniverseStage">' +
@@ -709,16 +718,16 @@
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="explore" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Explore</span><h1>Discovery &amp; play</h1><p>Eight small tools built on your real archive and the AI endpoint — no fabricated metrics or placeholder results.</p></div></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("explore", 14) + ' Explore</span><h1>Discovery &amp; play</h1><p>Eight small tools built on your real archive and the AI endpoint — no fabricated metrics or placeholder results.</p></div></div>' +
       '  <div class="lq-subtabs" id="lqExploreTabs">' +
-      '    <button type="button" class="lq-chip active" data-lq-tab="roulette">🎲 Roulette</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="challenge">📝 Daily Challenge</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="duel">⚔️ Quote vs Quote</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="hall">🏆 Hall of Fame</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="dna">🧬 Quote DNA</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="remix">🎛️ Remix</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="originality">🔍 Originality</button>' +
-      '    <button type="button" class="lq-chip" data-lq-tab="voice">🎙️ Voice-to-Quote</button>' +
+      '    <button type="button" class="lq-chip active" data-lq-tab="roulette">' + icon("dices", 14) + ' Roulette</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="challenge">' + icon("square-pen", 14) + ' Daily Challenge</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="duel">' + icon("quote-battle", 14) + ' Quote vs Quote</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="hall">' + icon("achievements", 14) + ' Hall of Fame</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="dna">' + icon("dna", 14) + ' Quote DNA</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="remix">' + icon("sliders-horizontal", 14) + ' Remix</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="originality">' + icon("search", 14) + ' Originality</button>' +
+      '    <button type="button" class="lq-chip" data-lq-tab="voice">' + icon("mic", 14) + ' Voice-to-Quote</button>' +
       "  </div>" +
       '  <div class="lq-panel lq-tool-panel" data-lq-tool="roulette">' +
       '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Quote Roulette</span><span class="lq-panel-sub" id="lqRouletteMeta">—</span></div>' +
@@ -764,13 +773,13 @@
       '  <div class="lq-panel lq-tool-panel" data-lq-tool="voice" hidden>' +
       '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Voice-to-Quote</span><span class="lq-panel-sub" id="lqVoiceSupport">Checking microphone support…</span></div>' +
       '    <div class="lq-field"><label class="lq-label" for="lqVoiceInput">Spoken thought transcript</label><textarea id="lqVoiceInput" class="lq-textarea" maxlength="600" placeholder="Tap Record and speak, or type a rough thought here…"></textarea></div>' +
-      '    <div class="lq-actions"><button type="button" class="lq-btn lq-mic-btn" id="lqVoiceBtn">🎙 Record</button><button type="button" class="lq-btn lq-btn-primary" id="lqVoicePolish">Polish into quote</button><span class="lq-status" id="lqVoiceStatus"></span></div>' +
+      '    <div class="lq-actions"><button type="button" class="lq-btn lq-mic-btn" id="lqVoiceBtn">' + icon("mic", 13) + ' <span class="lq-btn-label">Record</span></button><button type="button" class="lq-btn lq-btn-primary" id="lqVoicePolish">' + icon("sparkles", 13) + ' Polish into quote</button><span class="lq-status" id="lqVoiceStatus"></span></div>' +
       '    <div class="lq-quote-list" id="lqVoiceResults"></div>' +
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="queue" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Bluesky Queue</span><h1>Bluesky Queue</h1><p>Everything here goes through the existing Bluesky bot and scheduler — the same poster, credentials and 10-minute cadence as automatic posting. Add text from Create or AI Studio, or a finished visual from Designer Studio.</p></div>' +
-      '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqQueueRefresh">↻ Refresh</button><button type="button" class="lq-btn lq-btn-sm" data-lq-nav="create">New quote</button><button type="button" class="lq-btn lq-btn-sm lq-btn-accent" data-lq-nav="designer">Open Designer</button></div></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("bluesky-queue", 14) + ' Bluesky Queue</span><h1>Bluesky Queue</h1><p>Everything here goes through the existing Bluesky bot and scheduler — the same poster, credentials and 10-minute cadence as automatic posting. Add text from Create or AI Studio, or a finished visual from Designer Studio.</p></div>' +
+      '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqQueueRefresh">' + icon("refresh-ccw", 13) + ' Refresh</button><button type="button" class="lq-btn lq-btn-sm" data-lq-nav="create">' + icon("plus", 13) + ' New quote</button><button type="button" class="lq-btn lq-btn-sm lq-btn-accent" data-lq-nav="designer">' + icon("designer-studio", 13) + ' Open Designer</button></div></div>' +
       '  <div class="lq-kpi-grid" id="lqQueueStats"></div>' +
       '  <div class="lq-panel lq-queue-panel">' +
       '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Queued posts</span><span class="lq-panel-sub" id="lqQueueSummary">Loading queue…</span></div>' +
@@ -779,7 +788,7 @@
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="analytics" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Analytics</span><h1>Real signals only</h1><p>Every number below is computed from your published archive, the live data feed and your local activity. Engagement telemetry (likes, reposts) is not available, so it is never invented.</p></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("analytics", 14) + ' Analytics</span><h1>Real signals only</h1><p>Every number below is computed from your published archive, the live data feed and your local activity. Engagement telemetry (likes, reposts) is not available, so it is never invented.</p></div>' +
       '    <div class="lq-head-actions"><div class="lq-seg" id="lqPeriodSeg"><button type="button" data-period="7">7d</button><button type="button" data-period="14" class="active">14d</button><button type="button" data-period="30">30d</button><button type="button" data-period="90">90d</button></div><button type="button" class="lq-btn lq-btn-sm" id="lqAnalyticsRefresh">Refresh</button></div></div>' +
       '  <div class="lq-kpi-grid" id="lqKpiGrid"></div>' +
       '  <div class="lq-grid-2">' +
@@ -793,7 +802,7 @@
       '  <div class="lq-chart-card"><div class="lq-chart-head"><span class="lq-chart-title">Best-performing content</span><span class="lq-chart-sub">local favourites + battle votes</span></div><div id="lqBestList"></div><div class="lq-note">No engagement API is connected. Ranking uses quotes you saved as favourites and Quote vs Quote votes stored in this browser.</div></div>' +
       "</section>" +
       '<section class="lq-view" data-lq-view="archive" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Archive</span><h1>Quote Time Machine</h1><p>Browse every published quote in chronological order. Search, filter by date, theme or media, and open any entry for its publication history and versions.</p></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("archive", 14) + ' Archive</span><h1>Quote Time Machine</h1><p>Browse every published quote in chronological order. Search, filter by date, theme or media, and open any entry for its publication history and versions.</p></div>' +
       '    <div class="lq-head-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqArchReload">Reload archive</button></div></div>' +
       '  <div class="lq-filter-bar">' +
       '    <div class="lq-field lq-search-field"><label class="lq-label" for="lqArchSearch">Search</label><input type="search" id="lqArchSearch" class="lq-input" placeholder="Word, phrase, theme or source…" /></div>' +
@@ -807,7 +816,7 @@
       '  <div class="lq-actions"><button type="button" class="lq-btn" id="lqArchMore" hidden>Load more</button></div>' +
       "</section>" +
       '<section class="lq-view" data-lq-view="settings" hidden>' +
-      '  <div class="lq-view-head"><div><span class="lq-eyebrow">Settings</span><h1>Studio preferences</h1><p>Appearance, defaults and local data tools. Existing dashboard settings and server configuration are unchanged.</p></div></div>' +
+      '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("settings", 14) + ' Settings</span><h1>Studio preferences</h1><p>Appearance, defaults and local data tools. Existing dashboard settings and server configuration are unchanged.</p></div></div>' +
       '  <div class="lq-settings-grid">' +
       '    <div class="lq-panel"><div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Appearance</span><span class="lq-panel-sub">uses the existing theme system</span></div>' +
       '      <div class="lq-chip-row" id="lqThemeChoices"><button type="button" class="lq-chip" data-lq-theme="midnight">Midnight</button><button type="button" class="lq-chip" data-lq-theme="ocean">Ocean</button><button type="button" class="lq-chip" data-lq-theme="paper">Paper</button><button type="button" class="lq-chip" data-lq-theme="sunset">Sunset</button><button type="button" class="lq-chip" data-lq-theme="forest">Forest</button></div>' +
@@ -848,7 +857,7 @@
       html +=
         '<button type="button" class="lq-persona' +
         (!selected ? " active" : "") +
-        '" data-persona="" style="--lq-accent:#94a3b8"><span class="lq-persona-icon">✨</span><span><span class="lq-persona-name">Neutral voice</span><span class="lq-persona-tag">Let the mood and topic lead</span></span></button>';
+        '" data-persona="" style="--lq-accent:#94a3b8"><span class="lq-persona-icon">' + icon("sparkles", 15) + '</span><span><span class="lq-persona-name">Neutral voice</span><span class="lq-persona-tag">Let the mood and topic lead</span></span></button>';
     }
     html += PERSONALITIES.map(
       (p) =>
@@ -859,7 +868,7 @@
         '" style="--lq-accent:' +
         p.accent +
         '"><span class="lq-persona-icon">' +
-        p.icon +
+        icon(p.icon, 15) +
         '</span><span><span class="lq-persona-name">' +
         esc(p.name) +
         '</span><span class="lq-persona-tag">' +
@@ -908,7 +917,7 @@
     const list = $("lqHomeDrafts");
     if (!list) return;
     if (!drafts.length) {
-      list.innerHTML = '<div class="lq-empty">No drafts yet. Generate a quote in Create or AI Studio and tap “Save draft”.</div>';
+      list.innerHTML = '<div class="lq-empty lq-empty-illustrated lq-empty-compact"><div class="lq-empty-art">' + illustration("empty-designs") + '</div>No drafts yet. Generate a quote in Create or AI Studio and tap “Save draft”.</div>';
     } else {
       list.innerHTML = drafts
         .slice(0, 8)
@@ -964,11 +973,11 @@
         m.color +
         '" aria-pressed="' +
         (state.create.moods.includes(m.id) ? "true" : "false") +
-        '"><span class="lq-mood-dot"></span>' +
-        m.icon +
-        " " +
+        '"><span class="lq-mood-icon" aria-hidden="true">' +
+        icon(m.icon, 14) +
+        '</span><span class="lq-mood-label">' +
         esc(m.name) +
-        "</button>"
+        "</span></button>"
     ).join("");
     const c = $("lqMoodSelectedCount");
     if (c) c.textContent = state.create.moods.length + " selected";
@@ -1046,7 +1055,7 @@
     if (prov) prov.textContent = state.create.lastProvider ? "via " + state.create.lastProvider : "";
     if (!state.create.results.length) {
       box.innerHTML =
-        '<div class="lq-empty">Your generated variations will appear here. Each one can be refined, shortened, expanded, sent to the Designer Studio, or saved to drafts.</div>';
+        '<div class="lq-empty lq-empty-illustrated"><div class="lq-empty-art">' + illustration("empty-designs") + '</div>Your generated variations will appear here. Each one can be refined, shortened, expanded, sent to the Designer Studio, or saved to drafts.</div>';
       syncQueueSelectionUi();
       return;
     }
@@ -1239,10 +1248,10 @@
         '" data-lq-chat-mood="' +
         m.id +
         '">' +
-        m.icon +
-        " " +
+        icon(m.icon, 13) +
+        " <span>" +
         esc(m.name) +
-        "</button>"
+        "</span></button>"
     ).join("");
   }
 
@@ -1251,7 +1260,7 @@
     if (!log) return;
     if (!state.chat.messages.length) {
       log.innerHTML =
-        '<div class="lq-empty">Say what you are feeling or the situation you are writing for. For example: “Write something about missing someone you know you will never meet again.” I will reply with a few original variations.</div>';
+        '<div class="lq-empty lq-empty-illustrated"><div class="lq-empty-art">' + illustration("empty-chat") + '</div>Say what you are feeling or the situation you are writing for. For example: “Write something about missing someone you know you will never meet again.” I will reply with a few original variations.</div>';
     } else {
       let html = "";
       state.chat.messages.forEach((m, idx) => {
@@ -1263,11 +1272,11 @@
         } else {
           if (m.error) {
             html +=
-              '<div class="lq-msg assistant"><div class="lq-bubble" style="color:#fca5a5;">⚠️ ' +
+              '<div class="lq-msg assistant"><div class="lq-bubble" style="color:#fca5a5;">' + icon("triangle-alert", 13, { className: "lq-alert-icon" }) + ' ' +
               esc(m.error) +
               '</div><div class="lq-actions"><button type="button" class="lq-btn lq-btn-sm" data-lq-act="chat-regen" data-lq-index="' +
               idx +
-              '">Regenerate</button></div></div>';
+              '">' + icon("refresh-ccw", 13) + ' Regenerate</button></div></div>';
           } else {
             const qs = (m.quotes || []).map((q) => (typeof q === "string" ? q : q.text)).filter(Boolean);
             html += '<div class="lq-msg assistant">';
@@ -1305,7 +1314,7 @@
             html +=
               '<div class="lq-actions"><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" data-lq-act="chat-regen" data-lq-index="' +
               idx +
-              '">↻ Regenerate reply</button>' +
+              '">' + icon("refresh-ccw", 13) + ' Regenerate reply</button>' +
               (m.provider ? '<span class="lq-status">via ' + esc(m.provider) + "</span>" : "") +
               "</div>";
             html += "</div>";
@@ -1474,7 +1483,8 @@
           input,
           btn: micBtn,
           statusEl: $("lqChatStatus"),
-          idleLabel: "🎙 Voice",
+          idleLabel: "Voice",
+          idleIcon: "mic",
           onDone: () => {},
         });
       });
@@ -1485,6 +1495,9 @@
   let activeDictation = null;
   function speechRecognitionCtor() {
     return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+  function dictationBtnHtml(iconName, label) {
+    return icon(iconName, 13) + ' <span class="lq-btn-label">' + esc(label) + "</span>";
   }
   function toggleDictation(opts) {
     const Rec = speechRecognitionCtor();
@@ -1521,13 +1534,15 @@
       status.className = "lq-status";
     }
     opts.btn.classList.add("recording");
-    opts.btn.textContent = "⏹ Stop";
+    opts.btn.innerHTML = dictationBtnHtml("square", "Stop");
+    opts.btn.setAttribute("aria-pressed", "true");
     const session = { rec, btn: opts.btn };
     activeDictation = session;
     const cleanup = () => {
       if (activeDictation === session) activeDictation = null;
       opts.btn.classList.remove("recording");
-      opts.btn.textContent = opts.idleLabel || "🎙 Record";
+      opts.btn.removeAttribute("aria-pressed");
+      opts.btn.innerHTML = dictationBtnHtml(opts.idleIcon || "mic", opts.idleLabel || "Record");
     };
     rec.onresult = (ev) => {
       let interim = "";
@@ -1669,9 +1684,9 @@
   function queueCardHeadHtml() {
     return (
       '<div class="lq-q-head">' +
-      '<button type="button" class="lq-q-check" data-lq-act="queue-toggle" aria-pressed="false" aria-label="Select quote for Bluesky Queue" title="Select for Bluesky Queue"><span class="lq-q-check-mark" aria-hidden="true">✓</span></button>' +
+      '<button type="button" class="lq-q-check" data-lq-act="queue-toggle" aria-pressed="false" aria-label="Select quote for Bluesky Queue" title="Select for Bluesky Queue"><span class="lq-q-check-mark" aria-hidden="true">' + icon("check", 12) + '</span></button>' +
       '<span class="lq-q-badge" hidden></span>' +
-      '<button type="button" class="lq-btn lq-btn-sm lq-btn-queue lq-q-add" data-lq-act="queue-add" title="Preview and add to the Bluesky Queue">Add to Bluesky Queue</button>' +
+      '<button type="button" class="lq-btn lq-btn-sm lq-btn-queue lq-q-add" data-lq-act="queue-add" title="Preview and add to the Bluesky Queue">' + icon("bluesky-queue", 13) + ' Add to Bluesky Queue</button>' +
       "</div>"
     );
   }
@@ -1958,7 +1973,7 @@
     if (it.status === "pending") metaBits.push("Next available slot");
     if (it.publishedAt) metaBits.push("Published " + esc(formatQueueTime(it.publishedAt)));
     html += '<div class="lq-queue-times">' + metaBits.join(" · ") + "</div>";
-    if (it.error) html += '<div class="lq-queue-error">⚠ ' + esc(it.error) + "</div>";
+    if (it.error) html += '<div class="lq-queue-error">' + icon("triangle-alert", 13, { className: "lq-alert-icon" }) + " <span>" + esc(it.error) + "</span></div>";
     html += '<div class="lq-actions lq-queue-actions">';
     if (isImg) {
       html +=
@@ -1976,7 +1991,7 @@
       html +=
         '<button type="button" class="lq-btn lq-btn-sm lq-btn-primary" data-lq-qact="retry" data-lq-qid="' +
         esc(it.id) +
-        '"' + (busy ? " disabled" : "") + ">↻ Retry</button>";
+        '"' + (busy ? " disabled" : "") + ">" + icon("refresh-ccw", 13) + " Retry</button>";
     }
     if (it.status !== "posting") {
       html +=
@@ -1986,7 +2001,7 @@
     }
     if (postUrl) {
       html +=
-        '<a class="lq-btn lq-btn-sm" href="' + esc(postUrl) + '" target="_blank" rel="noopener noreferrer">View on Bluesky ↗</a>';
+        '<a class="lq-btn lq-btn-sm" href="' + esc(postUrl) + '" target="_blank" rel="noopener noreferrer">' + icon("external-link", 13) + " View on Bluesky</a>";
     }
     html += "</div></div></article>";
     return html;
@@ -2070,9 +2085,9 @@
     }
     if (q.error && !q.items.length) {
       list.innerHTML =
-        '<div class="lq-empty lq-queue-error-box"><div>⚠ ' +
+        '<div class="lq-empty lq-queue-error-box"><div class="lq-inline-alert">' + icon("triangle-alert", 14, { className: "lq-alert-icon" }) + " <span>" +
         esc(q.error) +
-        '</div><div class="lq-actions" style="justify-content:center;margin-top:10px;"><button type="button" class="lq-btn lq-btn-sm" data-lq-qact="refresh">Try again</button></div></div>';
+        '</span></div><div class="lq-actions" style="justify-content:center;margin-top:10px;"><button type="button" class="lq-btn lq-btn-sm" data-lq-qact="refresh">' + icon("refresh-ccw", 13) + ' Try again</button></div></div>';
       return;
     }
     const items = sortedQueueItems();
@@ -2085,13 +2100,13 @@
     let html = "";
     if (q.error) {
       html +=
-        '<div class="lq-queue-banner err">⚠ ' +
+        '<div class="lq-queue-banner err"><span class="lq-inline-alert">' + icon("triangle-alert", 14, { className: "lq-alert-icon" }) + " <span>" +
         esc(q.error) +
-        ' <button type="button" class="lq-btn lq-btn-sm" data-lq-qact="refresh">Retry</button></div>';
+        '</span></span> <button type="button" class="lq-btn lq-btn-sm" data-lq-qact="refresh">' + icon("refresh-ccw", 13) + ' Retry</button></div>';
     }
     if (!items.length) {
       html +=
-        '<div class="lq-empty lq-queue-empty"><div class="lq-queue-empty-icon">📬</div><strong>Your Bluesky Queue is empty</strong>' +
+        '<div class="lq-empty lq-queue-empty"><div class="lq-queue-empty-icon" aria-hidden="true">' + illustration("empty-queue", "lq-illustration-queue") + '</div><strong>Your Bluesky Queue is empty</strong>' +
         "<div>Select quotes in Create or AI Studio, or finish a design in Designer Studio and choose “Add to Bluesky Queue”." +
         '</div><div class="lq-actions" style="justify-content:center;margin-top:12px;"><button type="button" class="lq-btn lq-btn-primary lq-btn-sm" data-lq-nav="create">Open Create</button><button type="button" class="lq-btn lq-btn-sm" data-lq-nav="designer">Open Designer</button></div></div>';
     } else if (!filtered.length) {
@@ -2193,13 +2208,13 @@
     wrap.id = "lqQueueDom";
     wrap.innerHTML =
       '<div class="lq-queue-bar" id="lqQueueBar" hidden role="region" aria-label="Bluesky Queue selection">' +
-      '  <div class="lq-queue-bar-info"><span class="lq-queue-bar-icon" aria-hidden="true">📬</span><div><strong id="lqQueueBarCount">0 items selected</strong><span id="lqQueueBarSub">Review, edit, then add to the Bluesky Queue</span></div></div>' +
+      '  <div class="lq-queue-bar-info"><span class="lq-queue-bar-icon" aria-hidden="true">' + icon("bluesky-queue", 18) + '</span><div><strong id="lqQueueBarCount">0 items selected</strong><span id="lqQueueBarSub">Review, edit, then add to the Bluesky Queue</span></div></div>' +
       '  <div class="lq-queue-bar-actions"><button type="button" class="lq-btn lq-btn-sm lq-btn-queue" id="lqQueueBarAdd">Add selected to queue</button><button type="button" class="lq-btn lq-btn-sm" id="lqQueueBarClear">Clear selection</button></div>' +
       "</div>" +
       '<div class="lq-overlay" id="lqQueueAddModal" hidden>' +
       '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
       '  <div class="lq-modal-card lq-q-modal" role="dialog" aria-modal="true" aria-labelledby="lqQueueAddTitle" tabindex="-1">' +
-      '    <div class="lq-modal-head"><div><h2 id="lqQueueAddTitle">Add to Bluesky Queue</h2><p class="lq-modal-sub" id="lqQueueAddSub">Preview and edit before adding. Nothing publishes until you confirm.</p></div><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close">×</button></div>' +
+      '    <div class="lq-modal-head"><div><h2 id="lqQueueAddTitle">Add to Bluesky Queue</h2><p class="lq-modal-sub" id="lqQueueAddSub">Preview and edit before adding. Nothing publishes until you confirm.</p></div><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close" title="Close">' + icon("x", 16) + '</button></div>' +
       '    <div class="lq-modal-body" id="lqQueueAddBody"></div>' +
       '    <div class="lq-modal-foot"><div class="lq-q-modal-error" id="lqQueueAddError" hidden></div><div class="lq-modal-foot-actions"><button type="button" class="lq-btn" data-lq-qclose="1">Cancel</button><button type="button" class="lq-btn lq-btn-queue" id="lqQueueAddConfirm">Add to queue</button></div></div>' +
       "  </div>" +
@@ -2207,7 +2222,7 @@
       '<div class="lq-overlay" id="lqQueueEditModal" hidden>' +
       '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
       '  <div class="lq-modal-card lq-q-modal" role="dialog" aria-modal="true" aria-labelledby="lqQueueEditTitle" tabindex="-1">' +
-      '    <div class="lq-modal-head"><div><h2 id="lqQueueEditTitle">Edit queued post</h2><p class="lq-modal-sub">Changes are saved to the queue item before it publishes.</p></div><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close">×</button></div>' +
+      '    <div class="lq-modal-head"><div><h2 id="lqQueueEditTitle">Edit queued post</h2><p class="lq-modal-sub">Changes are saved to the queue item before it publishes.</p></div><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close" title="Close">' + icon("x", 16) + '</button></div>' +
       '    <div class="lq-modal-body" id="lqQueueEditBody"></div>' +
       '    <div class="lq-modal-foot"><div class="lq-q-modal-error" id="lqQueueEditError" hidden></div><div class="lq-modal-foot-actions"><button type="button" class="lq-btn" data-lq-qclose="1">Cancel</button><button type="button" class="lq-btn lq-btn-queue" id="lqQueueEditSave">Save changes</button></div></div>' +
       "  </div>" +
@@ -2215,7 +2230,7 @@
       '<div class="lq-overlay" id="lqQueueLightbox" hidden>' +
       '  <div class="lq-modal-backdrop" data-lq-qclose="1"></div>' +
       '  <div class="lq-modal-card lq-q-lightbox-card" role="dialog" aria-modal="true" aria-label="Visual preview" tabindex="-1">' +
-      '    <div class="lq-modal-head"><h2>Visual preview</h2><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close">×</button></div>' +
+      '    <div class="lq-modal-head"><h2>Visual preview</h2><button type="button" class="lq-q-icon-btn" data-lq-qclose="1" aria-label="Close" title="Close">' + icon("x", 16) + '</button></div>' +
       '    <div class="lq-modal-body"><div class="lq-q-lightbox-img" id="lqQueueLightboxImg"></div><div class="lq-q-lightbox-meta" id="lqQueueLightboxMeta"></div></div>' +
       "  </div>" +
       "</div>" +
@@ -2392,7 +2407,7 @@
         "</span></div>" +
         '<button type="button" class="lq-q-icon-btn" data-lq-qmodal-remove="' +
         i +
-        '" title="Remove from this batch" aria-label="Remove from this batch">×</button></div>';
+        '" title="Remove from this batch" aria-label="Remove from this batch">' + icon("x", 14) + '</button></div>';
       if (isImg) {
         const m = it.media || {};
         const metaBits = [];
@@ -3024,7 +3039,7 @@
       q.designBusy = false;
       if (btn) {
         btn.disabled = false;
-        btn.innerHTML = orig || "＋ Add to Bluesky Queue";
+        btn.innerHTML = orig || (icon("plus", 13) + " Add to Bluesky Queue");
       }
     }
   }
@@ -3272,8 +3287,9 @@
           try {
             nowFav = typeof isFavorited === "function" ? isFavorited(text) : false;
           } catch (_) {}
-          toast(nowFav ? "⭐ Saved to favourites" : "Removed from favourites");
-          btn.textContent = nowFav ? "★ Favourited" : "☆ Favourite";
+          toast(nowFav ? "Saved to favourites" : "Removed from favourites");
+          btn.innerHTML = icon("star", 13, { className: nowFav ? "lq-icon-filled" : "" }) + " " + (nowFav ? "Favourited" : "Favourite");
+          btn.classList.toggle("is-fav", nowFav);
           if (state.view === "universe" || state.view === "explore") {
             renderUniverseDetail();
             if (state.explore.tab === "hall") renderHall();
@@ -3575,7 +3591,7 @@
     if (!box) return;
     const list = readLS(LS.designs, []);
     if (!list.length) {
-      box.innerHTML = '<div class="lq-empty">No saved designs yet. Style a card and tap “Save design”.</div>';
+      box.innerHTML = '<div class="lq-empty lq-empty-illustrated lq-empty-compact"><div class="lq-empty-art">' + illustration("empty-designs") + '</div>No saved designs yet. Style a card and tap “Save design”.</div>';
       return;
     }
     box.innerHTML = list
@@ -4267,7 +4283,9 @@
     if (!box) return;
     const u = state.universe;
     if (!u.layout.length) {
-      box.innerHTML = '<div class="lq-empty">' + (state.archiveLoading ? "Loading quote universe…" : "No archived quotes yet. Publish or load posts to populate the universe.") + "</div>";
+      box.innerHTML = state.archiveLoading
+      ? '<div class="lq-empty">Loading quote universe…</div>'
+      : '<div class="lq-empty lq-empty-illustrated lq-empty-compact"><div class="lq-empty-art">' + illustration("empty-archive") + '</div>No archived quotes yet. Publish or load posts to populate the universe.</div>';
       return;
     }
     const node = u.layout.find((n) => n.i === u.selected);
@@ -5063,7 +5081,7 @@
     const ranked = Array.from(map.values()).sort((a, b) => b.score - a.score || b.votes - a.votes || a.quote.localeCompare(b.quote)).slice(0, 12);
     if (!ranked.length) {
       box.innerHTML =
-        '<div class="lq-empty">The Hall of Fame is empty because there is no engagement data yet. Save quotes as favourites (☆) or vote in Quote vs Quote, and your highest-rated lines will appear here.</div>' +
+        '<div class="lq-empty lq-empty-illustrated"><div class="lq-empty-art">' + illustration("empty-hall") + '</div>The Hall of Fame is empty because there is no engagement data yet. Save quotes as favourites or vote in Quote vs Quote, and your highest-rated lines will appear here.</div>' +
         '<div class="lq-actions"><button type="button" class="lq-btn" data-lq-tab="duel">Vote in Quote vs Quote</button><button type="button" class="lq-btn" data-lq-nav="archive">Browse Archive</button></div>';
       return;
     }
@@ -5077,7 +5095,7 @@
           '</div><div class="lq-quote-tags"><span class="lq-tag">' +
           esc(String(e.theme || "quote").split("(")[0].trim()) +
           "</span>" +
-          (e.fav ? '<span class="lq-tag live">★ favourite</span>' : "") +
+          (e.fav ? '<span class="lq-tag live lq-tag-ico">' + icon("star", 11, { className: "lq-icon-filled" }) + ' favourite</span>' : "") +
           (e.votes ? '<span class="lq-tag live">' + e.votes + " battle win" + (e.votes === 1 ? "" : "s") + "</span>" : "") +
           '<span class="lq-tag">score ' +
           e.score +
@@ -5292,7 +5310,7 @@
     const top = matches.slice(0, 5);
     if (exact) {
       box.innerHTML =
-        '<div class="lq-verdict err" style="margin-top:4px;">✖ Exact duplicate found in your existing archive</div>' +
+        '<div class="lq-verdict err" style="margin-top:4px;">' + icon("circle-x", 14) + ' Exact duplicate found in your existing archive</div>' +
         '<div class="lq-orig-list" style="margin-top:10px;"><div class="lq-orig-match hot"><div class="lq-quote-text">' +
         esc(exact.text) +
         '</div><div class="lq-quote-tags"><span class="lq-tag live">100% match</span><span class="lq-tag">' +
@@ -5302,9 +5320,9 @@
     }
     const best = top.length ? top[0].score : 0;
     let verdict;
-    if (best >= 0.6) verdict = '<div class="lq-verdict err" style="margin-top:4px;">⚠ Near-duplicate — over ' + Math.round(best * 100) + "% word overlap</div>";
-    else if (best >= 0.4) verdict = '<div class="lq-verdict warn" style="margin-top:4px;">◐ Similar wording found (' + Math.round(best * 100) + "% overlap) — consider a fresh angle</div>";
-    else verdict = '<div class="lq-verdict ok" style="margin-top:4px;">✔ Looks original against your archive (' + pool.length + " quotes checked)</div>";
+    if (best >= 0.6) verdict = '<div class="lq-verdict err" style="margin-top:4px;">' + icon("triangle-alert", 14) + " Near-duplicate — over " + Math.round(best * 100) + "% word overlap</div>";
+    else if (best >= 0.4) verdict = '<div class="lq-verdict warn" style="margin-top:4px;">' + icon("circle-dot", 14) + " Similar wording found (" + Math.round(best * 100) + "% overlap) — consider a fresh angle</div>";
+    else verdict = '<div class="lq-verdict ok" style="margin-top:4px;">' + icon("circle-check", 14) + " Looks original against your archive (" + pool.length + " quotes checked)</div>";
     box.innerHTML =
       verdict +
       (top.length
@@ -5536,7 +5554,8 @@
           input: voiceInput,
           btn: voiceBtn,
           statusEl: $("lqVoiceStatus"),
-          idleLabel: "🎙 Record",
+          idleLabel: "Record",
+          idleIcon: "mic",
           onDone: () => {
             state.explore.voiceTranscript = voiceInput.value;
           },
@@ -5884,7 +5903,7 @@
                 '</span><div class="lq-hall-body"><div class="lq-quote-text">' +
                 esc(e.quote) +
                 '</div><div class="lq-quote-tags">' +
-                (e.fav ? '<span class="lq-tag live">★ favourite</span>' : "") +
+                (e.fav ? '<span class="lq-tag live lq-tag-ico">' + icon("star", 11, { className: "lq-icon-filled" }) + ' favourite</span>' : "") +
                 (e.votes ? '<span class="lq-tag live">' + e.votes + " battle win" + (e.votes === 1 ? "" : "s") + "</span>" : "") +
                 '<span class="lq-tag">score ' +
                 e.score +
@@ -6036,7 +6055,8 @@
     }
     if (!items.length) {
       list.innerHTML =
-        '<div class="lq-empty">' +
+        '<div class="lq-empty lq-empty-illustrated">' +
+        '<div class="lq-empty-art">' + illustration(arch.length ? "empty-search" : "empty-archive") + "</div>" +
         (arch.length
           ? "No archived quotes match those filters. Try clearing the search or date range."
           : state.archiveLoading
@@ -6110,7 +6130,7 @@
               "</span>" +
               (p.image_source ? '<span class="lq-tag live">image</span>' : '<span class="lq-tag">text</span>') +
               (p.source ? '<span class="lq-tag">' + esc(p.source) + "</span>" : "") +
-              (isFav ? '<span class="lq-tag live">★ favourite</span>' : "") +
+              (isFav ? '<span class="lq-tag live lq-tag-ico">' + icon("star", 11, { className: "lq-icon-filled" }) + ' favourite</span>' : "") +
               "</div>" +
               '<div class="lq-quote-meta"><span>' +
               esc(time) +
@@ -6118,7 +6138,7 @@
               '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="copy" data-lq-text="' + esc(p.quote) + '">Copy</button>' +
               '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="draft" data-lq-text="' + esc(p.quote) + '" data-lq-persona-meta="archive">Save draft</button>' +
               '<button type="button" class="lq-btn lq-btn-sm lq-btn-accent" data-lq-act="design" data-lq-text="' + esc(p.quote) + '">Design</button>' +
-              '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="fav" data-lq-text="' + esc(p.quote) + '" data-lq-theme="' + esc(String(p.theme || "quote").split("(")[0].trim()) + '">' + (isFav ? "★ Favourited" : "☆ Favourite") + "</button>" +
+              '<button type="button" class="lq-btn lq-btn-sm" data-lq-act="fav" data-lq-text="' + esc(p.quote) + '" data-lq-theme="' + esc(String(p.theme || "quote").split("(")[0].trim()) + '">' + icon("star", 13, { className: isFav ? "lq-icon-filled" : "" }) + " " + (isFav ? "Favourited" : "Favourite") + "</button>" +
               '<button type="button" class="lq-btn lq-btn-sm" data-lq-arch-toggle="' + esc(id) + '">' + (expanded ? "Hide details" : "Details") + "</button>" +
               "</div></div>" + details + "</article>"
             );
@@ -6250,10 +6270,10 @@
         '" data-lq-set-mood="' +
         m.id +
         '">' +
-        m.icon +
-        " " +
+        icon(m.icon, 13) +
+        " <span>" +
         esc(m.name) +
-        "</button>"
+        "</span></button>"
     ).join("");
   }
 
@@ -6261,7 +6281,7 @@
     const sel = $("lqSetPersonality");
     if (sel) {
       sel.innerHTML = optionsHtml(
-        [{ value: "", label: "Neutral voice" }].concat(PERSONALITIES.map((p) => ({ value: p.id, label: p.icon + " " + p.name }))),
+        [{ value: "", label: "Neutral voice" }].concat(PERSONALITIES.map((p) => ({ value: p.id, label: p.name }))),
         settings.defaultPersonality || ""
       );
       if (resetDraft) sel.value = settings.defaultPersonality || "";
