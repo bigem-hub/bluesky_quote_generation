@@ -3443,12 +3443,14 @@ body[data-ui-theme="paper"] .lq-nav-btn.active {
 /* Paper theme: readable form controls, buttons and status text */
 body[data-ui-theme="paper"] .current-theme-bar,
 body[data-ui-theme="paper"] .mode-tabs,
+body[data-ui-theme="paper"] .discover-tabs,
 body[data-ui-theme="paper"] .studio-select,
 body[data-ui-theme="paper"] .studio-textarea,
 body[data-ui-theme="paper"] .studio-input,
 body[data-ui-theme="paper"] .preset-chip,
 body[data-ui-theme="paper"] .toggle-row,
 body[data-ui-theme="paper"] .actor-item,
+body[data-ui-theme="paper"] .discover-source,
 body[data-ui-theme="paper"] .copy-btn,
 body[data-ui-theme="paper"] .history-item,
 body[data-ui-theme="paper"] .preview-box,
@@ -3465,7 +3467,8 @@ body[data-ui-theme="paper"] .battle-quote {
   background: var(--surface);
 }
 
-body[data-ui-theme="paper"] .mode-btn.active {
+body[data-ui-theme="paper"] .mode-btn.active,
+body[data-ui-theme="paper"] .discover-tab.active {
   background: var(--lq-tint-strong);
 }
 
@@ -3790,6 +3793,7 @@ img, svg, canvas, video { max-width: 100%; }
   .copy-btn,
   .preset-chip,
   .mode-btn,
+  .discover-tab,
   .mini-btn,
   .lock-btn,
   .interval-pill { min-height: 38px; }

@@ -19,7 +19,13 @@
     designCurrent: "lemo_design_current_v1",
     duel: "lemo_duel_v1",
     archiveFull: "lemo_archive_cache_v1",
+    dupIgnore: "hw_dup_ignore_v1",
   };
+
+  // Publisher's toolkit module state (duplicate radar, PWA install prompt, slots).
+  const dupState = { open: false, scanning: false, pairs: [], total: 0, ignored: 0, truncated: false, at: 0 };
+  let installPromptEvent = null;
+  let lastSlotsSig = "";
 
   const PERSONALITIES = [
     { id: "philosopher", name: "The Philosopher", icon: "brain", accent: "#b6a1e3", tag: "Existence, paradoxes, quiet depth" },
@@ -144,6 +150,113 @@
   function quoteLink(quote) {
     return location.origin + location.pathname + "?q=" + encodeURIComponent(String(quote || "").trim());
   }
+
+  function escapeRegExp(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  // Escape a quote and wrap search hits in <mark> without breaking HTML safety.
+  function highlightMatchHtml(text, query) {
+    const raw = String(text == null ? "" : text);
+    const q = String(query || "").trim();
+    if (q.length < 2) return esc(raw);
+    const parts = q
+      .split(/\s+/)
+      .filter((w) => w.length >= 2)
+      .map(escapeRegExp);
+    if (!parts.length) return esc(raw);
+    let re;
+    try {
+      re = new RegExp("(" + parts.join("|") + ")", "gi");
+    } catch (_) {
+      return esc(raw);
+    }
+    let out = "";
+    let last = 0;
+    let m;
+    while ((m = re.exec(raw))) {
+      if (!m[0]) {
+        re.lastIndex += 1;
+        continue;
+      }
+      out += esc(raw.slice(last, m.index)) + '<mark class="lq-mark">' + esc(m[0]) + "</mark>";
+      last = m.index + m[0].length;
+    }
+    out += esc(raw.slice(last));
+    return out;
+  }
+
+  // ---- PWA install + offline helpers ----
+  function isStandalone() {
+    try {
+      return (
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function updateInstallUi() {
+    const btn = $("lqInstallBtn");
+    const note = $("lqInstallNote");
+    if (!btn && !note) return;
+    const installed = isStandalone();
+    if (btn) {
+      btn.textContent = installed ? "App installed" : installPromptEvent ? "Install app" : "Install / add to home screen";
+      btn.classList.toggle("lq-btn-primary", Boolean(installPromptEvent) && !installed);
+      btn.disabled = installed;
+    }
+    if (note) {
+      note.textContent = installed
+        ? "Running as an installed app. Static assets and the last posts are available offline."
+        : installPromptEvent
+          ? "Install Hollow Wisdom for a full-screen, offline-ready app with its own home-screen icon."
+          : "Offline-ready: the app shell and last loaded posts are cached. To install, use your browser menu → Install app, or Share → Add to Home Screen on iPhone/iPad.";
+    }
+  }
+
+  async function promptInstallApp() {
+    if (isStandalone()) {
+      toast("Already running as an installed app");
+      return;
+    }
+    if (!installPromptEvent) {
+      toast("Use your browser menu → Install app, or Share → Add to Home Screen");
+      return;
+    }
+    try {
+      installPromptEvent.prompt();
+      const choice = await installPromptEvent.userChoice;
+      installPromptEvent = null;
+      updateInstallUi();
+      if (choice && choice.outcome === "accepted") toast("Installing Hollow Wisdom…");
+    } catch (_) {
+      toast("Install prompt unavailable");
+    }
+  }
+
+  function copyPostingSchedule() {
+    const slots = typeof window.hwUpcomingSlots === "function" ? window.hwUpcomingSlots(5) : [];
+    if (!slots.length) {
+      toast("Schedule is not ready yet");
+      return;
+    }
+    const lines = slots.map((t, i) => (i === 0 ? "Next" : "#" + (i + 1)) + ": " + new Date(t).toLocaleString());
+    copy("Upcoming Hollow Wisdom posts:\n" + lines.join("\n"), null, "Posting schedule copied");
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    installPromptEvent = e;
+    updateInstallUi();
+  });
+  window.addEventListener("appinstalled", () => {
+    installPromptEvent = null;
+    updateInstallUi();
+    toast("Hollow Wisdom installed");
+  });
 
   // Copy a deep link to the quote. When preferNative is set (e.g. the palette
   // "Share latest quote" action) touch devices get the native share sheet.
@@ -542,10 +655,17 @@
       '      <div class="lq-drafts" id="lqHomeDrafts"></div>' +
       "    </div>" +
       "  </div>" +
-      '  <div class="lq-panel lq-milestone-panel">' +
-      '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Publishing milestone</span><span class="lq-panel-sub" id="lqMilestoneSub">—</span></div>' +
-      '    <div class="lq-milestone-track" id="lqMilestoneTrack" role="progressbar" aria-label="Progress to next publishing milestone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="lq-milestone-fill" id="lqMilestoneBar"></div></div>' +
-      '    <div class="lq-note" id="lqMilestoneNote">Every 50 published quotes is a new milestone.</div>' +
+      '  <div class="lq-grid-2 lq-home-stats">' +
+      '    <div class="lq-panel lq-milestone-panel">' +
+      '      <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Publishing milestone</span><span class="lq-panel-sub" id="lqMilestoneSub">—</span></div>' +
+      '      <div class="lq-milestone-track" id="lqMilestoneTrack" role="progressbar" aria-label="Progress to next publishing milestone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="lq-milestone-fill" id="lqMilestoneBar"></div></div>' +
+      '      <div class="lq-note" id="lqMilestoneNote">Every 50 published quotes is a new milestone.</div>' +
+      "    </div>" +
+      '    <div class="lq-panel lq-slots-panel">' +
+      '      <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Upcoming posting slots</span><span class="lq-panel-sub" id="lqSlotsSub">—</span></div>' +
+      '      <div class="lq-slot-list" id="lqSlotsList"><div class="lq-empty">Slot times appear once the timer is ready.</div></div>' +
+      '      <div class="lq-note">Follows the live 10-minute cadence from your newest post. Tap Copy schedule in Quick Jump (Ctrl / ⌘ + K) to share the next slots.</div>' +
+      "    </div>" +
       "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="create" hidden>' +
@@ -656,7 +776,11 @@
         '<div class="guide-row"><span class="guide-key">Archive</span><span>Searchable chronological Time Machine with date, theme and media filters, plus publication details.</span></div>' +
         '<div class="guide-row"><span class="guide-key">Quick Jump · Ctrl / ⌘ + K</span><span>Open the command palette from anywhere to jump between views, search published quotes, share or copy links, resurface random quotes/favourites, switch themes and run actions. On mobile tap the floating search button (or press / on a keyboard).</span></div>' +
         '<div class="guide-row"><span class="guide-key">Share links</span><span>Use Link on any recent or archived quote to share or copy a <code>?q=</code> deep link. Opening it jumps straight to that quote in the Archive.</span></div>' +
-        '<div class="guide-row"><span class="guide-key">Archive power tools</span><span>Sort by newest, oldest, longest or shortest, toggle Favourites only, and export the currently filtered archive to CSV.</span></div>';
+        '<div class="guide-row"><span class="guide-key">Archive power tools</span><span>Sort by newest, oldest, longest or shortest, toggle Favourites only, and export the currently filtered archive to CSV. Search matches are highlighted in results.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Duplicate radar</span><span>In Archive, scan for exact duplicates and near-duplicate quotes using word overlap. Open either version in the Archive or ignore a pair you have reviewed.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Weekly digest</span><span>Analytics builds a live “This week in quotes” recap — publish counts, active days, top theme and quote of the week — ready to copy or download as Markdown.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Install &amp; offline</span><span>Install Hollow Wisdom as an app from Settings → Appearance or your browser menu. The shell and last loaded posts stay available when you are offline.</span></div>' +
+        '<div class="guide-row"><span class="guide-key">Go to view · G then key</span><span>Press G then H (Home), C (Create), I (AI Studio), D (Designer), Q (Queue), U (Universe), E (Explore), N (Analytics), A (Archive) or S (Settings).</span></div>';
       guide.appendChild(group);
     }
     return true;
@@ -884,6 +1008,11 @@
       '    <div class="lq-chart-card"><div class="lq-chart-head"><span class="lq-chart-title">Weekly &amp; monthly activity</span><span class="lq-chart-sub">from archive timestamps</span></div><div id="lqActivityTable"></div></div>' +
       "  </div>" +
       '  <div class="lq-chart-card"><div class="lq-chart-head"><span class="lq-chart-title">Best-performing content</span><span class="lq-chart-sub">local favourites + battle votes</span></div><div id="lqBestList"></div><div class="lq-note">No engagement API is connected. Ranking uses quotes you saved as favourites and Quote vs Quote votes stored in this browser.</div></div>' +
+      '  <div class="lq-chart-card lq-digest-card" id="lqDigestPanel"><div class="lq-chart-head"><span class="lq-chart-title">This week in quotes</span><span class="lq-chart-sub" id="lqDigestRange">last 7 days</span></div>' +
+      '    <div id="lqDigestBody"><div class="lq-loading"><span class="lq-spinner"></span> Loading archive…</div></div>' +
+      '    <div class="lq-actions"><button type="button" class="lq-btn lq-btn-sm" id="lqDigestCopy">' + icon("copy", 13) + ' Copy digest</button><button type="button" class="lq-btn lq-btn-sm" id="lqDigestDownload">' + icon("download", 13) + ' Download .md</button></div>' +
+      '    <div class="lq-note">Computed live from your archive for the last 7 days. Nothing is uploaded — the digest is generated in this browser.</div>' +
+      "  </div>" +
       "</section>" +
       '<section class="lq-view" data-lq-view="archive" hidden>' +
       '  <div class="lq-view-head"><div><span class="lq-eyebrow lq-eyebrow-ico">' + icon("archive", 14) + ' Archive</span><h1>Quote Time Machine</h1><p>Browse every published quote in chronological order. Search, filter by date, theme, media or favourites, sort the results, export CSV and share deep links to any quote.</p></div>' +
@@ -896,7 +1025,11 @@
       '    <div class="lq-field"><label class="lq-label" for="lqArchMedia">Media</label><select id="lqArchMedia" class="lq-select"><option value="all">All</option><option value="image">With image</option><option value="text">Text only</option></select></div>' +
       '    <div class="lq-field"><label class="lq-label" for="lqArchSort">Sort</label><select id="lqArchSort" class="lq-select"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="longest">Longest quotes</option><option value="shortest">Shortest quotes</option></select></div>' +
       "  </div>" +
-      '  <div class="lq-panel-head" style="padding:0 2px;"><span class="lq-status" id="lqArchSummary">Loading archive…</span><span class="lq-arch-tools"><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchFavOnly" aria-pressed="false">' + icon("star", 13) + ' Favourites only</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchExportCsv">Export CSV</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchClear">Clear filters</button></span></div>' +
+      '  <div class="lq-panel-head" style="padding:0 2px;"><span class="lq-status" id="lqArchSummary">Loading archive…</span><span class="lq-arch-tools"><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchDupScan">' + icon("search", 13) + ' Duplicate radar</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchFavOnly" aria-pressed="false">' + icon("star", 13) + ' Favourites only</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchExportCsv">Export CSV</button><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" id="lqArchClear">Clear filters</button></span></div>' +
+      '  <div class="lq-panel lq-dup-panel" id="lqArchDupPanel" hidden>' +
+      '    <div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Duplicate radar</span><span class="lq-panel-sub" id="lqArchDupSub">—</span></div>' +
+      '    <div class="lq-dup-list" id="lqArchDupList"></div>' +
+      "  </div>" +
       '  <div class="lq-archive-list" id="lqArchList"></div>' +
       '  <div class="lq-actions"><button type="button" class="lq-btn" id="lqArchMore" hidden>Load more</button></div>' +
       "</section>" +
@@ -906,7 +1039,8 @@
       '    <div class="lq-panel"><div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Appearance</span><span class="lq-panel-sub">uses the existing theme system</span></div>' +
       '      <div class="lq-chip-row" id="lqThemeChoices"><button type="button" class="lq-chip" data-lq-theme="midnight">Midnight ink</button><button type="button" class="lq-chip" data-lq-theme="ocean">Low tide</button><button type="button" class="lq-chip" data-lq-theme="paper">Newsprint</button><button type="button" class="lq-chip" data-lq-theme="sunset">Last light</button><button type="button" class="lq-chip" data-lq-theme="forest">Moss</button></div>' +
       '      <div class="lq-note">Theme changes also sync with the swatches in the header above the dashboard.</div>' +
-      '      <div class="lq-actions"><button type="button" class="lq-btn" id="lqOpenGuideBtn">Open site guide</button></div>' +
+      '      <div class="lq-actions"><button type="button" class="lq-btn" id="lqOpenGuideBtn">Open site guide</button><button type="button" class="lq-btn" id="lqInstallBtn">' + icon("download", 13) + ' Install / add to home screen</button></div>' +
+      '      <div class="lq-note" id="lqInstallNote">Offline-ready: the app shell and last loaded posts are cached. To install, use your browser menu → Install app, or Share → Add to Home Screen on iPhone/iPad.</div>' +
       "    </div>" +
       '    <div class="lq-panel"><div class="lq-panel-head"><span class="lq-panel-title"><span class="lq-dot"></span>Generation defaults</span><span class="lq-panel-sub" id="lqSetStatus"></span></div>' +
       '      <div class="lq-field"><label class="lq-label" for="lqSetPersonality">Default personality</label><select id="lqSetPersonality" class="lq-select"></select></div>' +
@@ -1049,6 +1183,48 @@
         ? "Milestone reached — " + total + " quotes published! Next stop: " + nextMilestone + "."
         : rem + " more " + (rem === 1 ? "quote" : "quotes") + " to reach " + nextMilestone + " published quotes.";
     }
+    renderHomeSlots();
+  }
+
+  function renderHomeSlots() {
+    const box = $("lqSlotsList");
+    if (!box) return;
+    const slots = typeof window.hwUpcomingSlots === "function" ? window.hwUpcomingSlots(5) : [];
+    if (!slots.length) return;
+    const sig = slots.join(",");
+    if (sig === lastSlotsSig) return;
+    lastSlotsSig = sig;
+    const sub = $("lqSlotsSub");
+    if (sub) sub.textContent = "next " + slots.length + " · 10 min cadence";
+    const todayKeyStr = todayKey();
+    const tomorrowKeyStr = todayKey(new Date(Date.now() + 86400000));
+    box.innerHTML = slots
+      .map((t, i) => {
+        const d = new Date(t);
+        const dayKey = todayKey(d);
+        const dayLabel =
+          dayKey === todayKeyStr
+            ? "Today"
+            : dayKey === tomorrowKeyStr
+              ? "Tomorrow"
+              : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+        const local = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        const utc = String(d.getUTCHours()).padStart(2, "0") + ":" + String(d.getUTCMinutes()).padStart(2, "0");
+        return (
+          '<div class="lq-slot-row' +
+          (i === 0 ? " is-next" : "") +
+          '"><span class="lq-slot-badge">' +
+          (i === 0 ? "Next" : "#" + (i + 1)) +
+          '</span><span class="lq-slot-time">' +
+          esc(local) +
+          '</span><span class="lq-slot-day">' +
+          esc(dayLabel) +
+          '</span><span class="lq-slot-utc lq-mono">' +
+          utc +
+          " UTC</span></div>"
+        );
+      })
+      .join("");
   }
 
   function openDraftEditor(id) {
@@ -6079,6 +6255,157 @@
           "</div>";
       }
     }
+    renderDigest();
+  }
+
+  function weeklyDigestData() {
+    const now = Date.now();
+    const weekMs = 7 * 86400000;
+    const start = now - weekMs;
+    const prevStart = start - weekMs;
+    const arch = mergedArchive().filter((p) => p && p.ts > 0);
+    const current = arch.filter((p) => p.ts >= start && p.ts <= now);
+    const prev = arch.filter((p) => p.ts >= prevStart && p.ts < start);
+    const days = {};
+    const themes = {};
+    current.forEach((p) => {
+      const k = todayKey(new Date(p.ts));
+      days[k] = (days[k] || 0) + 1;
+      const th = String(p.theme || "quote").split("(")[0].trim() || "quote";
+      themes[th] = (themes[th] || 0) + 1;
+    });
+    let busiestKey = "";
+    let busiestCount = 0;
+    Object.keys(days).forEach((k) => {
+      if (days[k] > busiestCount) {
+        busiestCount = days[k];
+        busiestKey = k;
+      }
+    });
+    const topTheme = Object.keys(themes).sort((a, b) => themes[b] - themes[a])[0] || "";
+    let longest = null;
+    current.forEach((p) => {
+      if (!longest || String(p.quote || "").length > String(longest.quote || "").length) longest = p;
+    });
+    const favSet = localFavSet(true);
+    const isFav = (p) => favSet.has(String((p && p.quote) || "").toLowerCase());
+    const favCount = current.filter(isFav).length;
+    const votes = (state.explore && state.explore.duel && state.explore.duel.votes) || {};
+    const featured = current.find(isFav) || current.find((p) => (Number(votes[p.quote]) || 0) > 0) || current[0] || null;
+    const avgLen = current.length ? Math.round(current.reduce((s, p) => s + String(p.quote || "").length, 0) / current.length) : 0;
+    const activeDays = Object.keys(days).length;
+    const busiestLabel = busiestKey
+      ? new Date(busiestKey + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" })
+      : "";
+    return {
+      now,
+      start,
+      count: current.length,
+      prevCount: prev.length,
+      delta: current.length - prev.length,
+      activeDays,
+      busiestKey,
+      busiestLabel,
+      busiestCount,
+      topTheme,
+      topThemeCount: topTheme ? themes[topTheme] : 0,
+      avgLen,
+      longest,
+      favCount,
+      featured,
+      total: arch.length,
+    };
+  }
+
+  function weeklyDigestMarkdown(d) {
+    const range = todayKey(new Date(d.start)) + " → " + todayKey(new Date(d.now));
+    const deltaText = d.delta > 0 ? "+" + d.delta : String(d.delta);
+    const lines = [
+      "# This week in Hollow Wisdom",
+      "_" + range + "_",
+      "",
+      "- **Published:** " + d.count + " quote" + (d.count === 1 ? "" : "s") + " (" + deltaText + " vs the previous 7 days)",
+      "- **Active days:** " + d.activeDays + " of 7" + (d.busiestLabel ? " · busiest: " + d.busiestLabel + " (" + d.busiestCount + ")" : ""),
+      "- **Top theme:** " + (d.topTheme ? d.topTheme + " (" + d.topThemeCount + ", " + Math.round((d.topThemeCount / Math.max(1, d.count)) * 100) + "%)" : "—"),
+      "- **Average length:** " + d.avgLen + " characters",
+      "- **Favourites from this week:** " + d.favCount,
+    ];
+    if (d.featured) {
+      lines.push(
+        "",
+        "**Quote of the week:**",
+        "",
+        "> " + String(d.featured.quote).replace(/\n/g, " "),
+        "",
+        "— *Hollow Wisdom (" + String(d.featured.theme || "quote").split("(")[0].trim() + ")*"
+      );
+    }
+    if (d.longest && (!d.featured || d.longest.quote !== d.featured.quote)) {
+      lines.push("", "**Longest quote:**", "", "> " + String(d.longest.quote).replace(/\n/g, " "));
+    }
+    lines.push("", "_Generated " + new Date().toLocaleString() + " from " + d.total + " archived posts._");
+    return lines.join("\n");
+  }
+
+  function renderDigest() {
+    const body = $("lqDigestBody");
+    const range = $("lqDigestRange");
+    if (!body) return;
+    const d = weeklyDigestData();
+    if (range) range.textContent = todayKey(new Date(d.start)) + " → " + todayKey(new Date(d.now));
+    if (!state.archiveLoaded && !d.total) {
+      body.innerHTML = '<div class="lq-loading"><span class="lq-spinner"></span> Loading archive…</div>';
+      return;
+    }
+    const deltaText = d.delta > 0 ? "+" + d.delta : String(d.delta);
+    body.innerHTML =
+      '<div class="lq-dna-summary lq-digest-stats">' +
+      '<div class="lq-mini-stat"><strong>' +
+      d.count +
+      "</strong><span>quotes this week</span></div>" +
+      '<div class="lq-mini-stat"><strong>' +
+      deltaText +
+      "</strong><span>vs prior week</span></div>" +
+      '<div class="lq-mini-stat"><strong>' +
+      d.activeDays +
+      " / 7</strong><span>active days</span></div>" +
+      '<div class="lq-mini-stat"><strong>' +
+      d.favCount +
+      "</strong><span>favourites this week</span></div>" +
+      "</div>" +
+      '<div class="lq-quote-tags lq-digest-tags">' +
+      '<span class="lq-tag live">top theme: ' +
+      esc(d.topTheme || "—") +
+      (d.topTheme ? " · " + d.topThemeCount : "") +
+      "</span>" +
+      (d.busiestLabel ? '<span class="lq-tag">busiest: ' + esc(d.busiestLabel) + " · " + d.busiestCount + "</span>" : "") +
+      '<span class="lq-tag">avg ' + d.avgLen + " chars</span>" +
+      "</div>" +
+      (d.count === 0
+        ? '<div class="lq-empty">No quotes were published in the last 7 days yet. The digest fills in automatically as your archive grows.</div>'
+        : '<div class="lq-quote-card lq-digest-featured"><div class="lq-quote-tags"><span class="lq-tag live">' +
+          icon("calendar-clock", 11) +
+          ' quote of the week</span><span class="lq-tag">' +
+          esc(String((d.featured && d.featured.theme) || "quote").split("(")[0].trim()) +
+          '</span></div><div class="lq-quote-text">' +
+          esc((d.featured && d.featured.quote) || "") +
+          "</div></div>") +
+      (d.longest
+        ? '<div class="lq-note lq-digest-longest"><strong>Longest quote:</strong> ' +
+          esc(String(d.longest.quote)) +
+          ' <span class="lq-mono">(' +
+          String(d.longest.quote).length +
+          " chars)</span></div>"
+        : "");
+  }
+
+  async function copyWeeklyDigest() {
+    if (!state.archiveLoaded) {
+      try {
+        await ensureArchive();
+      } catch (_) {}
+    }
+    await copy(weeklyDigestMarkdown(weeklyDigestData()), null, "Weekly digest copied");
   }
 
   function rankedLocalSignals() {
@@ -6135,6 +6462,16 @@
         refresh.disabled = false;
         refresh.textContent = "Refresh";
         toast("Analytics refreshed from " + mergedArchive().length + " archived posts");
+      });
+    }
+    const dCopy = $("lqDigestCopy");
+    if (dCopy) dCopy.addEventListener("click", () => copyWeeklyDigest());
+    const dDl = $("lqDigestDownload");
+    if (dDl) {
+      dDl.addEventListener("click", () => {
+        const md = weeklyDigestMarkdown(weeklyDigestData());
+        downloadBlob(new Blob([md], { type: "text/markdown;charset=utf-8" }), "hollow-wisdom-weekly-" + todayKey() + ".md");
+        toast("Weekly digest downloaded");
       });
     }
     onViewHooks.analytics = () => {
@@ -6271,6 +6608,199 @@
     return items;
   }
 
+  /* --- Duplicate radar (Archive) --- */
+  function dupPairKey(a, b) {
+    const x = normalizeText(a).slice(0, 300);
+    const y = normalizeText(b).slice(0, 300);
+    return x < y ? x + "\u0001" + y : y + "\u0001" + x;
+  }
+
+  function renderDuplicateRadar() {
+    const list = $("lqArchDupList");
+    const sub = $("lqArchDupSub");
+    if (!list) return;
+    if (sub) {
+      sub.textContent = dupState.scanning
+        ? "Scanning…"
+        : dupState.at
+          ? dupState.pairs.length +
+            " pair" +
+            (dupState.pairs.length === 1 ? "" : "s") +
+            " flagged · " +
+            dupState.total +
+            " quotes scanned" +
+            (dupState.truncated ? " (most recent 4,000)" : "") +
+            (dupState.ignored ? " · " + dupState.ignored + " ignored" : "")
+          : "";
+    }
+    if (dupState.scanning) {
+      list.innerHTML = '<div class="lq-loading"><span class="lq-spinner"></span> Comparing quotes…</div>';
+      return;
+    }
+    if (!dupState.at) {
+      list.innerHTML = '<div class="lq-empty">Tap Duplicate radar to scan the archive for repeated or near-identical quotes.</div>';
+      return;
+    }
+    if (!dupState.pairs.length) {
+      list.innerHTML =
+        '<div class="lq-empty">' +
+        (dupState.ignored
+          ? "No remaining duplicates across " + dupState.total + " quotes — ignored pairs are hidden."
+          : "No duplicates or near-duplicates found across " + dupState.total + " quotes.") +
+        "</div>" +
+        (dupState.ignored
+          ? '<div class="lq-actions"><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" data-lq-dup-reset>Reset ignored pairs (' + dupState.ignored + ")</button></div>"
+          : "");
+      return;
+    }
+    const fmtDate = (p) => (p.ts ? new Date(p.ts).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "unknown date");
+    const side = (p, pairIdx, sideIdx, label) =>
+      '<div class="lq-dup-side"><div class="lq-quote-tags"><span class="lq-tag">' +
+      label +
+      '</span><span class="lq-tag">' +
+      esc(String(p.theme || "quote").split("(")[0].trim()) +
+      '</span><span class="lq-tag">' +
+      esc(fmtDate(p)) +
+      '</span></div><div class="lq-quote-text">' +
+      esc(p.quote) +
+      '</div><div class="lq-actions"><button type="button" class="lq-btn lq-btn-sm" data-lq-dup-open="' +
+      pairIdx +
+      ":" +
+      sideIdx +
+      '">Open in Archive</button></div></div>';
+    list.innerHTML =
+      dupState.pairs
+        .map(
+          (pair, i) =>
+            '<article class="lq-dup-pair"><div class="lq-dup-head"><span class="lq-tag live">' +
+            (pair.exact ? "Exact duplicate" : Math.round(pair.score * 100) + "% overlap") +
+            '</span><span class="lq-dup-meta">' +
+            esc(fmtDate(pair.a)) +
+            " ↔ " +
+            esc(fmtDate(pair.b)) +
+            '</span><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" data-lq-dup-ignore="' +
+            i +
+            '">Ignore pair</button></div><div class="lq-dup-grid">' +
+            side(pair.a, i, 0, "Version A") +
+            side(pair.b, i, 1, "Version B") +
+            "</div></article>"
+        )
+        .join("") +
+      (dupState.ignored
+        ? '<div class="lq-actions"><button type="button" class="lq-btn lq-btn-sm lq-btn-ghost" data-lq-dup-reset>Reset ignored pairs (' + dupState.ignored + ")</button></div>"
+        : "");
+  }
+
+  async function scanArchiveDuplicates() {
+    const panel = $("lqArchDupPanel");
+    if (panel) panel.hidden = false;
+    dupState.open = true;
+    dupState.scanning = true;
+    dupState.at = 0;
+    renderDuplicateRadar();
+    if (!state.archiveLoaded) {
+      try {
+        await ensureArchive();
+      } catch (_) {}
+    }
+    // Yield a frame so the scanning state paints before the CPU work.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const arch = mergedArchive().filter((p) => p && String(p.quote || "").trim());
+    const MAX = 4000;
+    const truncated = arch.length > MAX;
+    const list = truncated ? arch.slice(0, MAX) : arch;
+    let ignoredSet = new Set();
+    try {
+      const raw = readLS(LS.dupIgnore, []);
+      ignoredSet = new Set(Array.isArray(raw) ? raw : []);
+    } catch (_) {}
+    const normMap = new Map();
+    const tokenSets = new Array(list.length);
+    list.forEach((p, i) => {
+      const norm = normalizeText(p.quote);
+      if (!norm) return;
+      tokenSets[i] = Array.from(new Set(tokenize(p.quote)));
+      let arr = normMap.get(norm);
+      if (!arr) {
+        arr = [];
+        normMap.set(norm, arr);
+      }
+      arr.push(i);
+    });
+    const pairs = [];
+    const seen = new Set();
+    const tryAdd = (ia, ib, score, exact) => {
+      const a = list[ia];
+      const b = list[ib];
+      if (!a || !b || pairs.length >= 300) return;
+      const key = dupPairKey(a.quote, b.quote);
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (ignoredSet.has(key)) return;
+      pairs.push({ a, b, score, exact: Boolean(exact), key });
+    };
+    // Exact duplicates (after normalising punctuation/case/spacing).
+    normMap.forEach((idxs) => {
+      if (idxs.length < 2) return;
+      for (let x = 0; x < idxs.length; x++) {
+        for (let y = x + 1; y < idxs.length; y++) tryAdd(idxs[x], idxs[y], 1, true);
+      }
+    });
+    // Near-duplicates via an inverted index on longer words (bounded buckets).
+    const inv = new Map();
+    list.forEach((p, i) => {
+      const toks = tokenSets[i];
+      if (!toks) return;
+      toks.forEach((t) => {
+        if (t.length < 4) return;
+        let arr = inv.get(t);
+        if (!arr) {
+          arr = [];
+          inv.set(t, arr);
+        }
+        if (arr.length < 60) arr.push(i);
+      });
+    });
+    const shared = new Map();
+    inv.forEach((arr) => {
+      if (arr.length < 2 || arr.length > 60) return;
+      for (let x = 0; x < arr.length; x++) {
+        for (let y = x + 1; y < arr.length; y++) {
+          const i = arr[x];
+          const j = arr[y];
+          const key = i < j ? i + "|" + j : j + "|" + i;
+          shared.set(key, (shared.get(key) || 0) + 1);
+        }
+      }
+    });
+    shared.forEach((count, key) => {
+      if (count < 3) return;
+      const parts = key.split("|");
+      const ia = Number(parts[0]);
+      const ib = Number(parts[1]);
+      const ta = tokenSets[ia];
+      const tb = tokenSets[ib];
+      if (!ta || !tb) return;
+      if (normalizeText(list[ia].quote) === normalizeText(list[ib].quote)) return;
+      const sb = new Set(tb);
+      let inter = 0;
+      ta.forEach((w) => {
+        if (sb.has(w)) inter += 1;
+      });
+      const score = inter / (ta.length + tb.length - inter);
+      if (score < 0.5) return;
+      tryAdd(ia, ib, score, false);
+    });
+    pairs.sort((p, q) => Number(q.exact) - Number(p.exact) || q.score - p.score || (q.a.ts || 0) - (p.a.ts || 0));
+    dupState.pairs = pairs.slice(0, 15);
+    dupState.total = list.length;
+    dupState.ignored = ignoredSet.size;
+    dupState.truncated = truncated;
+    dupState.at = Date.now();
+    dupState.scanning = false;
+    renderDuplicateRadar();
+  }
+
   function renderArchive() {
     const list = $("lqArchList");
     const summary = $("lqArchSummary");
@@ -6365,7 +6895,7 @@
             }
             return (
               '<article class="lq-archive-item"><div class="lq-quote-text">' +
-              esc(p.quote) +
+              highlightMatchHtml(p.quote, f.query) +
               "</div>" +
               '<div class="lq-quote-tags"><span class="lq-tag">' +
               esc(String(p.theme || "quote").split("(")[0].trim()) +
@@ -6489,6 +7019,44 @@
         const id = btn.dataset.lqArchToggle;
         state.arch.expanded[id] = !state.arch.expanded[id];
         renderArchive();
+      });
+    }
+    const dupBtn = $("lqArchDupScan");
+    if (dupBtn) dupBtn.addEventListener("click", () => scanArchiveDuplicates());
+    const dupPanel = $("lqArchDupPanel");
+    if (dupPanel) {
+      dupPanel.addEventListener("click", (e) => {
+        const openBtn = e.target.closest("[data-lq-dup-open]");
+        if (openBtn) {
+          const parts = String(openBtn.dataset.lqDupOpen || "").split(":");
+          const pair = dupState.pairs[Number(parts[0])];
+          if (!pair) return;
+          const target = parts[1] === "1" ? pair.b : pair.a;
+          if (target && target.quote) openArchiveQuote(String(target.quote).slice(0, 160));
+          return;
+        }
+        const ignBtn = e.target.closest("[data-lq-dup-ignore]");
+        if (ignBtn) {
+          const idx = Number(ignBtn.dataset.lqDupIgnore);
+          const pair = dupState.pairs[idx];
+          if (!pair) return;
+          const ignored = new Set(readLS(LS.dupIgnore, []));
+          ignored.add(pair.key);
+          writeLS(LS.dupIgnore, Array.from(ignored).slice(-300));
+          dupState.pairs = dupState.pairs.filter((p) => p.key !== pair.key);
+          dupState.ignored = ignored.size;
+          renderDuplicateRadar();
+          toast("Pair ignored — it will stay hidden");
+          return;
+        }
+        if (e.target.closest("[data-lq-dup-reset]")) {
+          try {
+            localStorage.removeItem(LS.dupIgnore);
+          } catch (_) {}
+          dupState.ignored = 0;
+          scanArchiveDuplicates();
+          toast("Ignored pairs restored");
+        }
       });
     }
     syncArchControls();
@@ -6728,9 +7296,13 @@
         toast("Drafts cleared");
       });
     }
+    const installBtn = $("lqInstallBtn");
+    if (installBtn) installBtn.addEventListener("click", () => promptInstallApp());
+    updateInstallUi();
     onViewHooks.settings = () => {
       renderSettingsDefaults(true);
       renderStorageList();
+      updateInstallUi();
     };
   }
 
@@ -7021,6 +7593,82 @@
           keywords: "saved starred filter",
           run: () => {
             openArchiveFavourites();
+          },
+        },
+        {
+          label: "Scan archive for duplicates",
+          sub: "Duplicate radar — exact copies and near-duplicate quotes",
+          icon: "search",
+          keywords: "radar repeated similar overlap",
+          run: () => {
+            setView("archive");
+            setTimeout(() => {
+              scanArchiveDuplicates();
+            }, 100);
+          },
+        },
+        {
+          label: "Copy weekly digest",
+          sub: "Last 7 days as Markdown — counts, top theme, quote of the week",
+          icon: "calendar-clock",
+          keywords: "week recap summary report markdown",
+          run: () => {
+            copyWeeklyDigest();
+          },
+        },
+        {
+          label: "Copy upcoming posting schedule",
+          sub: "Next 5 slot times in your local time",
+          icon: "clock",
+          keywords: "slots times calendar next posts",
+          run: () => {
+            copyPostingSchedule();
+          },
+        },
+        {
+          label: (() => {
+            const b = $("pausePollingBtn");
+            return b && b.textContent.trim() === "Paused" ? "Resume live polling" : "Pause live polling";
+          })(),
+          sub: "Stop or restart automatic background refresh",
+          icon: "refresh-ccw",
+          keywords: "pause resume live refresh polling",
+          run: () => {
+            const b = $("pausePollingBtn");
+            if (!b) return;
+            b.click();
+            toast(b.textContent.trim() === "Paused" ? "Live polling paused" : "Live polling resumed");
+          },
+        },
+        {
+          label: "Toggle compact Recent Posts",
+          sub: "Denser list of the latest posts on the dashboard",
+          icon: "list-filter",
+          keywords: "dense comfy layout",
+          run: () => {
+            const b = $("compactToggleBtn");
+            if (!b) return;
+            b.click();
+            toast(b.textContent.trim() === "Comfy" ? "Compact recent posts on" : "Compact recent posts off");
+          },
+        },
+        {
+          label: "Install Hollow Wisdom app",
+          sub: "Home-screen app with offline shell",
+          icon: "download",
+          keywords: "pwa offline download add home screen",
+          run: () => {
+            promptInstallApp();
+          },
+        },
+        {
+          label: "Lock dashboard",
+          sub: "Sign out of this browser and return to PIN screen",
+          icon: "lock",
+          keywords: "sign out logout pin",
+          run: () => {
+            const b = $("lockBtn");
+            if (b) b.click();
           },
         },
       ];
