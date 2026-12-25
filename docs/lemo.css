@@ -3451,6 +3451,8 @@ body[data-ui-theme="paper"] .preset-chip,
 body[data-ui-theme="paper"] .toggle-row,
 body[data-ui-theme="paper"] .actor-item,
 body[data-ui-theme="paper"] .discover-source,
+body[data-ui-theme="paper"] .discover-tool,
+body[data-ui-theme="paper"] .actor-mini,
 body[data-ui-theme="paper"] .copy-btn,
 body[data-ui-theme="paper"] .history-item,
 body[data-ui-theme="paper"] .preview-box,
@@ -3468,8 +3470,15 @@ body[data-ui-theme="paper"] .battle-quote {
 }
 
 body[data-ui-theme="paper"] .mode-btn.active,
-body[data-ui-theme="paper"] .discover-tab.active {
+body[data-ui-theme="paper"] .discover-tab.active,
+body[data-ui-theme="paper"] .discover-tool.active,
+body[data-ui-theme="paper"] .actor-mini.active {
   background: var(--lq-tint-strong);
+}
+
+body[data-ui-theme="paper"] .discover-tool:hover:not(:disabled),
+body[data-ui-theme="paper"] .actor-mini:hover {
+  border-color: rgba(43, 36, 28, 0.3);
 }
 
 body[data-ui-theme="paper"] .slider {
@@ -3788,12 +3797,16 @@ img, svg, canvas, video { max-width: 100%; }
   .studio-btn-group { flex-wrap: wrap; }
   .discover-row { flex-wrap: wrap; }
   .discover-row .studio-input { flex: 1 1 180px; min-width: 0; }
+  .actor-item { flex-wrap: wrap; }
+  .actor-actions { width: 100%; justify-content: flex-start; }
   .save-btn,
   .post-now-btn,
   .copy-btn,
   .preset-chip,
   .mode-btn,
   .discover-tab,
+  .discover-tool,
+  .actor-mini,
   .mini-btn,
   .lock-btn,
   .interval-pill { min-height: 38px; }

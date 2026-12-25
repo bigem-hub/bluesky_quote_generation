@@ -822,6 +822,56 @@
       background: rgba(255, 255, 255, 0.025);
     }
 
+    .discover-source-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      color: var(--muted);
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .discover-tools {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .discover-tool {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.025);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .discover-tool:hover:not(:disabled) {
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text);
+    }
+
+    .discover-tool.active {
+      color: var(--text);
+      border-color: color-mix(in srgb, var(--live) 55%, var(--border));
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .discover-tool:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .discover-tool:focus-visible,
+    .actor-mini:focus-visible {
+      outline: 2px solid color-mix(in srgb, var(--live) 72%, transparent);
+      outline-offset: 2px;
+    }
+
     .discover-actor-list {
       display: flex;
       flex-direction: column;
@@ -852,6 +902,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      flex: 1;
       min-width: 0;
     }
 
@@ -890,12 +941,52 @@
       overflow-wrap: anywhere;
     }
 
-    .actor-item.is-opened {
+    .actor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .actor-mini {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.02);
+      color: var(--muted);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 10px;
+      padding: 6px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .actor-mini:hover {
+      border-color: rgba(255, 255, 255, 0.25);
+      color: var(--text);
+    }
+
+    .actor-mini.active {
+      color: var(--text);
+      border-color: color-mix(in srgb, var(--live) 55%, var(--border));
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .actor-item.is-opened,
+    .actor-item.is-skipped {
       opacity: 0.68;
     }
 
-    .actor-item.is-opened:hover {
+    .actor-item.is-opened:hover,
+    .actor-item.is-skipped:hover {
       opacity: 1;
+    }
+
+    .actor-item.is-followed {
+      border-color: color-mix(in srgb, var(--live) 42%, var(--border));
     }
 
     .actor-name {
@@ -1903,7 +1994,7 @@
           />
           <button class="save-btn" id="discoverFollowingBtn" type="button">Get following</button>
         </div>
-        <div class="discover-hint">Loads a public account's following list. Each row opens the profile on Bluesky so you can read and follow manually at your own pace — no bulk auto-following.</div>
+        <div class="discover-hint">Loads a public account's following list. Use Open next profile to work through accounts one at a time on Bluesky; Skip, Mark followed and your progress are saved in this browser. No bulk auto-following.</div>
       </div>
 
       <div class="discover-list" id="discoverList">
@@ -2135,7 +2226,7 @@
 
         <div class="guide-group">
           <div class="guide-group-title">Discover, Insights &amp; Tools</div>
-          <div class="guide-row"><span class="guide-key">Find / Follow</span><span>Search Bluesky accounts by niche, or enter any public account handle under Following list to load the people it follows. Profiles open on Bluesky so you can follow manually at your own pace — no bulk auto-following.</span></div>
+          <div class="guide-row"><span class="guide-key">Find / Follow</span><span>Search Bluesky accounts by niche, or enter any public account handle under Following list to load the people it follows. Use Open next profile, Skip and Mark followed to work through them manually at your own pace — no bulk auto-following.</span></div>
           <div class="guide-row"><span class="guide-key">Insights</span><span>Tracks % with image, avg/min/max character length, top AI, top themes, and post rate.</span></div>
           <div class="guide-row"><span class="guide-key">Idea Scratchpad</span><span>Save raw quote ideas locally; tap Use as Prompt to load them into Prompt Studio.</span></div>
           <div class="guide-row"><span class="guide-key">Draft Checker</span><span>Paste a quote to check the 140-char limit and similarity against recent posts.</span></div>
@@ -2933,15 +3024,24 @@
     const discoverFollowingPane = document.getElementById("discoverFollowingPane");
     const discoverTabs = Array.from(document.querySelectorAll("[data-discover-mode]"));
     const FOLLOW_SEEN_KEY = "hw_follow_opened_v1";
+    const FOLLOW_FOLLOWED_KEY = "hw_follow_followed_v1";
+    const FOLLOW_SKIPPED_KEY = "hw_follow_skipped_v1";
+    const FOLLOW_ONLY_NEW_KEY = "hw_follow_only_new_v1";
     const DISCOVER_HANDLE_KEY = "hw_discover_last_handle_v1";
 
-    function loadFollowOpened() {
+    function loadHandleSet(key) {
       try {
-        const raw = JSON.parse(localStorage.getItem(FOLLOW_SEEN_KEY) || "[]");
-        return new Set(Array.isArray(raw) ? raw.map(String).slice(-800) : []);
+        const raw = JSON.parse(localStorage.getItem(key) || "[]");
+        return new Set(Array.isArray(raw) ? raw.map(String).slice(-1000) : []);
       } catch (_) {
         return new Set();
       }
+    }
+
+    function saveHandleSet(key, set) {
+      try {
+        localStorage.setItem(key, JSON.stringify(Array.from(set).slice(-1000)));
+      } catch (_) {}
     }
 
     const discoverState = {
@@ -2951,13 +3051,29 @@
       cursor: "",
       actors: [],
       loadingMore: false,
-      opened: loadFollowOpened(),
+      opened: loadHandleSet(FOLLOW_SEEN_KEY),
+      followed: loadHandleSet(FOLLOW_FOLLOWED_KEY),
+      skipped: loadHandleSet(FOLLOW_SKIPPED_KEY),
+      onlyNew: (() => {
+        try {
+          return localStorage.getItem(FOLLOW_ONLY_NEW_KEY) === "1";
+        } catch (_) {
+          return false;
+        }
+      })(),
     };
 
-    function saveFollowOpened() {
-      try {
-        localStorage.setItem(FOLLOW_SEEN_KEY, JSON.stringify(Array.from(discoverState.opened).slice(-800)));
-      } catch (_) {}
+    function actorFollowStatus(handle) {
+      if (discoverState.followed.has(handle)) return "followed";
+      if (discoverState.skipped.has(handle)) return "skipped";
+      if (discoverState.opened.has(handle)) return "opened";
+      return "new";
+    }
+
+    function refreshFollowingRows() {
+      renderFollowingTools();
+      renderFollowingActors();
+      updateFollowingMeta();
     }
 
     function renderDiscoverMessage(msg, kind = "") {
@@ -2988,38 +3104,188 @@
       return actor.profileUrl || `https://bsky.app/profile/${encodeURIComponent(actor.handle)}`;
     }
 
+    function syncActorRow(row) {
+      if (!row) return;
+      const handle = row.dataset.followHandle || "";
+      const status = actorFollowStatus(handle);
+      row.className =
+        "actor-item" +
+        (status === "followed" ? " is-followed" : status === "skipped" ? " is-skipped" : status === "opened" ? " is-opened" : "");
+
+      const link = row.querySelector(".actor-link");
+      if (link) {
+        const label = link.querySelector("span");
+        if (label) label.textContent = status === "followed" ? "Followed" : status === "opened" ? "Opened" : "Follow";
+        link.title =
+          status === "followed"
+            ? "Marked followed — click to open the profile again"
+            : status === "opened"
+              ? "Opened on Bluesky — click to open the profile again"
+              : "Opens this profile on Bluesky in a new tab — follow manually";
+      }
+
+      const skipBtn = row.querySelector('[data-actor-action="skipped"]');
+      if (skipBtn) {
+        const active = status === "skipped";
+        skipBtn.textContent = active ? "Skipped" : "Skip";
+        skipBtn.classList.toggle("active", active);
+        skipBtn.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+
+      const markBtn = row.querySelector('[data-actor-action="followed"]');
+      if (markBtn) {
+        const active = status === "followed";
+        markBtn.textContent = active ? "Followed" : "Mark followed";
+        markBtn.classList.toggle("active", active);
+        markBtn.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+    }
+
     function updateFollowingMeta() {
       const el = document.getElementById("discoverSourceMeta");
       if (!el || discoverState.mode !== "following") return;
+      const counts = { new: 0, opened: 0, followed: 0, skipped: 0 };
+      discoverState.actors.forEach((actor) => {
+        const status = actorFollowStatus(actor.handle);
+        counts[status] = (counts[status] || 0) + 1;
+      });
       const bits = [];
       const total = discoverState.subject && Number(discoverState.subject.followsCount);
       if (Number.isFinite(total) && total >= 0) bits.push(total.toLocaleString() + " following");
       bits.push(discoverState.actors.length + " loaded");
-      const openedCount = discoverState.actors.reduce(
-        (n, a) => n + (discoverState.opened.has(a.handle) ? 1 : 0),
-        0
-      );
-      if (openedCount) bits.push(openedCount + " opened");
-      el.textContent = bits.join(" ? ");
+      if (counts.followed) bits.push(counts.followed + " followed");
+      if (counts.opened) bits.push(counts.opened + " opened");
+      if (counts.skipped) bits.push(counts.skipped + " skipped");
+      el.textContent = bits.join(" · ");
     }
 
-    function markFollowOpened(handle, row, link) {
+    function markFollowOpened(handle) {
       if (!handle) return;
       discoverState.opened.add(handle);
-      saveFollowOpened();
-      if (row) row.classList.add("is-opened");
-      if (link) {
-        const label = link.querySelector("span");
-        if (label) label.textContent = "Opened";
-        link.title = "Opened on Bluesky ? click to open the profile again";
+      discoverState.skipped.delete(handle);
+      saveHandleSet(FOLLOW_SEEN_KEY, discoverState.opened);
+      saveHandleSet(FOLLOW_SKIPPED_KEY, discoverState.skipped);
+      refreshFollowingRows();
+    }
+
+    function toggleActorStatus(handle, kind) {
+      if (!handle) return;
+      if (kind === "followed") {
+        if (discoverState.followed.has(handle)) {
+          discoverState.followed.delete(handle);
+        } else {
+          discoverState.followed.add(handle);
+          discoverState.opened.add(handle);
+          discoverState.skipped.delete(handle);
+        }
+        saveHandleSet(FOLLOW_FOLLOWED_KEY, discoverState.followed);
+        saveHandleSet(FOLLOW_SEEN_KEY, discoverState.opened);
+        saveHandleSet(FOLLOW_SKIPPED_KEY, discoverState.skipped);
+      } else if (kind === "skipped") {
+        if (discoverState.skipped.has(handle)) {
+          discoverState.skipped.delete(handle);
+        } else {
+          discoverState.skipped.add(handle);
+          discoverState.followed.delete(handle);
+        }
+        saveHandleSet(FOLLOW_SKIPPED_KEY, discoverState.skipped);
+        saveHandleSet(FOLLOW_FOLLOWED_KEY, discoverState.followed);
       }
-      updateFollowingMeta();
+      refreshFollowingRows();
+    }
+
+    function resetFollowProgress() {
+      discoverState.opened.clear();
+      discoverState.followed.clear();
+      discoverState.skipped.clear();
+      saveHandleSet(FOLLOW_SEEN_KEY, discoverState.opened);
+      saveHandleSet(FOLLOW_FOLLOWED_KEY, discoverState.followed);
+      saveHandleSet(FOLLOW_SKIPPED_KEY, discoverState.skipped);
+      refreshFollowingRows();
+      showToast("Follow progress reset", "refresh-ccw");
+    }
+
+    function renderFollowingTools() {
+      const tools = document.getElementById("discoverTools");
+      if (!tools) return;
+      tools.innerHTML = "";
+
+      const newCount = discoverState.actors.filter((a) => actorFollowStatus(a.handle) === "new").length;
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "discover-tool";
+      nextBtn.id = "discoverNextBtn";
+      nextBtn.textContent = newCount ? `Open next profile (${newCount})` : "Open next profile";
+      nextBtn.disabled = newCount === 0;
+      nextBtn.title = "Opens the next unopened profile on Bluesky in a new tab";
+      nextBtn.addEventListener("click", openNextGuidedProfile);
+      tools.appendChild(nextBtn);
+
+      const filterBtn = document.createElement("button");
+      filterBtn.type = "button";
+      filterBtn.className = "discover-tool" + (discoverState.onlyNew ? " active" : "");
+      filterBtn.id = "discoverFilterBtn";
+      filterBtn.textContent = discoverState.onlyNew ? "Showing unopened only" : "Only unopened";
+      filterBtn.setAttribute("aria-pressed", discoverState.onlyNew ? "true" : "false");
+      filterBtn.title = "Hide accounts you've opened, skipped or marked followed";
+      filterBtn.addEventListener("click", () => {
+        discoverState.onlyNew = !discoverState.onlyNew;
+        try {
+          localStorage.setItem(FOLLOW_ONLY_NEW_KEY, discoverState.onlyNew ? "1" : "0");
+        } catch (_) {}
+        refreshFollowingRows();
+      });
+      tools.appendChild(filterBtn);
+
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "discover-tool";
+      resetBtn.id = "discoverResetBtn";
+      resetBtn.textContent = "Reset progress";
+      resetBtn.title = "Clear opened, skipped and followed marks from this browser";
+      resetBtn.addEventListener("click", resetFollowProgress);
+      tools.appendChild(resetBtn);
+    }
+
+    function renderFollowingActors() {
+      const actorList = document.getElementById("discoverActorList");
+      if (!actorList) return;
+      actorList.innerHTML = "";
+      if (!discoverState.actors.length) {
+        const empty = document.createElement("span");
+        empty.className = "studio-status";
+        empty.textContent = "This account doesn't follow anyone yet.";
+        actorList.appendChild(empty);
+        return;
+      }
+      const visible = discoverState.actors.filter(
+        (actor) => !discoverState.onlyNew || actorFollowStatus(actor.handle) === "new"
+      );
+      if (!visible.length) {
+        const empty = document.createElement("span");
+        empty.className = "studio-status";
+        empty.textContent = "Every loaded account is opened, skipped or followed. Turn off “Showing unopened only” or load more.";
+        actorList.appendChild(empty);
+        return;
+      }
+      visible.forEach((actor) => actorList.appendChild(buildActorRow(actor)));
+    }
+
+    function openNextGuidedProfile() {
+      const next = discoverState.actors.find((actor) => actorFollowStatus(actor.handle) === "new");
+      if (!next) {
+        showToast("No unopened accounts left — load more or reset progress");
+        return;
+      }
+      try {
+        window.open(discoverProfileUrl(next), "_blank", "noopener,noreferrer");
+      } catch (_) {}
+      markFollowOpened(next.handle);
     }
 
     function buildActorRow(actor) {
       const row = document.createElement("div");
-      const opened = discoverState.opened.has(actor.handle);
-      row.className = "actor-item" + (opened ? " is-opened" : "");
+      row.dataset.followHandle = actor.handle;
 
       const left = document.createElement("div");
       left.className = "actor-left";
@@ -3046,21 +3312,40 @@
       }
       left.appendChild(meta);
 
+      const actions = document.createElement("div");
+      actions.className = "actor-actions";
+
       const link = document.createElement("a");
       link.className = "actor-link";
       link.href = discoverProfileUrl(actor);
       link.target = "_blank";
       link.rel = "noreferrer";
-      link.title = "Opens this profile on Bluesky in a new tab ? follow manually";
       link.innerHTML =
-        "<span>" +
-        (opened ? "Opened" : "Follow") +
-        "</span>" +
-        (window.LemoIcon ? window.LemoIcon("external-link", 12) : "");
-      link.addEventListener("click", () => markFollowOpened(actor.handle, row, link));
+        "<span>Follow</span>" + (window.LemoIcon ? window.LemoIcon("external-link", 12) : "");
+      link.addEventListener("click", () => markFollowOpened(actor.handle));
+      actions.appendChild(link);
+
+      const skipBtn = document.createElement("button");
+      skipBtn.type = "button";
+      skipBtn.className = "actor-mini";
+      skipBtn.dataset.actorAction = "skipped";
+      skipBtn.textContent = "Skip";
+      skipBtn.title = "Skip this account";
+      skipBtn.addEventListener("click", () => toggleActorStatus(actor.handle, "skipped"));
+      actions.appendChild(skipBtn);
+
+      const markBtn = document.createElement("button");
+      markBtn.type = "button";
+      markBtn.className = "actor-mini";
+      markBtn.dataset.actorAction = "followed";
+      markBtn.textContent = "Mark followed";
+      markBtn.title = "Mark this account as followed (saved in this browser)";
+      markBtn.addEventListener("click", () => toggleActorStatus(actor.handle, "followed"));
+      actions.appendChild(markBtn);
 
       row.appendChild(left);
-      row.appendChild(link);
+      row.appendChild(actions);
+      syncActorRow(row);
       return row;
     }
 
@@ -3080,7 +3365,7 @@
       if (discoverState.loadingMore) {
         const status = document.createElement("span");
         status.className = "studio-status";
-        status.textContent = "Loading more?";
+        status.textContent = "Loading more…";
         row.appendChild(status);
         return;
       }
@@ -3111,13 +3396,18 @@
       handle.className = "actor-handle";
       handle.textContent = "@" + (subject.handle || discoverState.handle);
       const sub = document.createElement("div");
-      sub.className = "actor-handle";
+      sub.className = "discover-source-meta";
       sub.id = "discoverSourceMeta";
       meta.appendChild(name);
       meta.appendChild(handle);
       meta.appendChild(sub);
       source.appendChild(meta);
       discoverListEl.appendChild(source);
+
+      const tools = document.createElement("div");
+      tools.className = "discover-tools";
+      tools.id = "discoverTools";
+      discoverListEl.appendChild(tools);
 
       const actorList = document.createElement("div");
       actorList.className = "discover-actor-list";
@@ -3129,25 +3419,8 @@
       moreRow.id = "discoverMoreRow";
       discoverListEl.appendChild(moreRow);
 
-      if (!discoverState.actors.length) {
-        const empty = document.createElement("span");
-        empty.className = "studio-status";
-        empty.textContent = "This account doesn't follow anyone yet.";
-        actorList.appendChild(empty);
-      } else {
-        discoverState.actors.forEach((actor) => actorList.appendChild(buildActorRow(actor)));
-      }
-      updateFollowingMeta();
-      renderMoreButton();
-    }
-
-    function appendFollowingRows(actors) {
-      const actorList = document.getElementById("discoverActorList");
-      if (!actorList) {
-        renderFollowingShell();
-        return;
-      }
-      actors.forEach((actor) => actorList.appendChild(buildActorRow(actor)));
+      renderFollowingTools();
+      renderFollowingActors();
       updateFollowingMeta();
       renderMoreButton();
     }
@@ -3160,7 +3433,7 @@
       discoverState.cursor = "";
       discoverState.actors = [];
       discoverBtn.disabled = true;
-      renderDiscoverMessage(`Searching ?${q}??`);
+      renderDiscoverMessage(`Searching “${q}”…`);
       try {
         const res = await fetch(`/api/discover?q=${encodeURIComponent(q)}&limit=6`, {
           cache: "no-store"
@@ -3212,7 +3485,7 @@
         discoverHandleEl.value = handle;
         discoverFollowingBtn.disabled = true;
         discoverHandleEl.disabled = true;
-        renderDiscoverMessage(`Loading @${handle}'s following list?`);
+        renderDiscoverMessage(`Loading @${handle}'s following list…`);
       }
 
       try {
@@ -3238,7 +3511,8 @@
         if (isMore) {
           discoverState.actors = discoverState.actors.concat(newActors);
           discoverState.cursor = nextCursor;
-          appendFollowingRows(newActors);
+          refreshFollowingRows();
+          renderMoreButton();
           if (!newActors.length) {
             const actorList = document.getElementById("discoverActorList");
             if (actorList) {
